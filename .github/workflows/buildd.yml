@@ -33,7 +33,11 @@ jobs:
           ' /tmp/source.yml | base64 -d | tar -xz --strip-components=1
 
           ls -la
+          test -f tools/app_icon.jpg
           python3 tools/patch_schedule.py
+          test -f app/src/main/res/mipmap-xxxhdpi/lesson_icon.jpg
+          grep -q 'android:icon="@mipmap/lesson_icon"' app/src/main/AndroidManifest.xml
+          echo "Verified: classroom patch and launcher icon are present."
 
 
       - name: Set up Java
