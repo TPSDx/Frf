@@ -14,7 +14,7 @@ jobs:
 
       - name: Extract project
         run: |
-          base64 -d project.b64 | tar -xz --strip-components=1
+          base64 -d .github/workflows/project.b64 | tar -xz --strip-components=1
 
       - name: Setup Java
         uses: actions/setup-java@v4
