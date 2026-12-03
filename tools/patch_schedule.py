@@ -11,6 +11,17 @@ for source_file in sorted((ROOT / "java").rglob("*.kt")):
     print(source_file.read_text(encoding="utf-8")[:14000])
     print(f"APP_SOURCE_END {source_file}")
 print("APP_LAYOUT_FILES", [str(p) for p in sorted((ROOT / "res").rglob("*.xml")) if "layout" in str(p) or "values" in str(p)][:80])
+# Persist a compact source snapshot as a separate CI artifact for UI inspection.
+audit_parts = []
+for source_file in sorted((ROOT / "java").rglob("*.kt")):
+    audit_parts.append(f"\\n===== {source_file} =====\\n")
+    audit_parts.append(source_file.read_text(encoding="utf-8"))
+for source_file in sorted((ROOT / "res").rglob("*.xml")):
+    if "layout" in str(source_file) or "values" in str(source_file):
+        audit_parts.append(f"\\n===== {source_file} =====\\n")
+        audit_parts.append(source_file.read_text(encoding="utf-8"))
+Path("app_source_audit.txt").write_text("".join(audit_parts), encoding="utf-8")
+print("Wrote app_source_audit.txt for UI inspection.")
 
 def replace_once(path, old, new):
     source = path.read_text(encoding="utf-8")
