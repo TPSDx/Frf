@@ -418,7 +418,7 @@ replace_required(settings_path,
 
 # Give the widget timetable individual translucent-style cyan outlined rows.
 widgetLayout = ROOT / "res/layout/widget_schedule.xml"
-val widgetXml = widgetLayout.read_text(encoding="utf-8")
+widgetXml = widgetLayout.read_text(encoding="utf-8")
 import re as _re
 widgetXml, row_count = _re.subn(
     r'(android:id="@\+id/r[0-8]"\s*)',
