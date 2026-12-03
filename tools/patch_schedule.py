@@ -192,17 +192,17 @@ for line_no, line in enumerate(source_preview):
         print(f"SETTINGS_SAVE_CONTEXT lines {start+1}-{end}:")
         print("\\n".join(f"{i+1}: {source_preview[i]}" for i in range(start, end)))
 
-replace_once(settings_path,
-'''        val subjectText = subjects.joinToString("\n")
+# Save classroom numbers alongside subjects. Use raw strings so Kotlin's \\n stays literal.
+old_save = r'''        val subjectText = subjects.joinToString("\\n")
         if (todayOnly && isSelectedToday()) {
             Store.saveOverride(this, Store.dateKey(Calendar.getInstance()), subjectText)
         } else {
             Store.saveDay(this, dows[selectedDay], subjectText)
             if (isSelectedToday()) Store.clearOverride(this, Store.dateKey(Calendar.getInstance()))
         }
-''',
-'''        val subjectText = subjects.joinToString("\n")
-        val roomText = rooms.joinToString("\n")
+'''
+new_save = r'''        val subjectText = subjects.joinToString("\\n")
+        val roomText = rooms.joinToString("\\n")
         if (todayOnly && isSelectedToday()) {
             val key = Store.dateKey(Calendar.getInstance())
             Store.saveOverride(this, key, subjectText)
@@ -216,7 +216,11 @@ replace_once(settings_path,
                 Store.clearRoomOverride(this, key)
             }
         }
-''')
+'''
+if old_save not in settings_path.read_text(encoding="utf-8"):
+    raise SystemExit("Required classroom save block not found; refusing to build incomplete APK.")
+settings_path.write_text(settings_path.read_text(encoding="utf-8").replace(old_save, new_save, 1), encoding="utf-8")
+
 
 # Include the room next to the subject in every widget timetable row.
 replace_once(widget_path,
