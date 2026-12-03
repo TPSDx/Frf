@@ -3,7 +3,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, glass-cyan-update]
   workflow_dispatch:
 
 jobs:
@@ -33,6 +33,13 @@ jobs:
           ' /tmp/source.yml | base64 -d | tar -xz --strip-components=1
 
           ls -la
+          echo "=== SOURCE FILES ==="
+          find app/src/main -type f -print | sort
+          echo "=== IMPORTANT SOURCE CONTENT ==="
+          for f in $(find app/src/main -type f \( -name '*.kt' -o -name 'AndroidManifest.xml' \) | sort); do
+            echo "===== $f ====="
+            sed -n '1,280p' "$f"
+          done
 
       - name: Set up Java
         uses: actions/setup-java@v4
