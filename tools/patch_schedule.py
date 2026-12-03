@@ -317,10 +317,10 @@ vector_icon = '''<vector xmlns:android="http://schemas.android.com/apk/res/andro
 '''
 (foreground_dir / "lesson_icon_foreground.xml").write_text(vector_icon, encoding="utf-8")
 (adaptive_dir / "lesson_icon.xml").write_text(
-    '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\\n'
-    '    <background android:drawable="@color/lesson_icon_background" />\\n'
-    '    <foreground android:drawable="@drawable/lesson_icon_foreground" />\\n'
-    '</adaptive-icon>\\n',
+    '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+    '    <background android:drawable="@color/lesson_icon_background" />\n'
+    '    <foreground android:drawable="@drawable/lesson_icon_foreground" />\n'
+    '</adaptive-icon>\n',
     encoding="utf-8"
 )
 (values_dir / "lesson_icon_colors.xml").write_text(
