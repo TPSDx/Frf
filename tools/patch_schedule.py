@@ -313,3 +313,132 @@ shutil.copyfile(icon_source, foreground_dir / "lesson_icon_foreground.jpg")
 )
 print("Installed adaptive launcher icon for Android 8+.")
 
+# Glass + Cyan visual refresh for the actual settings screen and widget.
+def replace_required(path, old, new, label):
+    source = path.read_text(encoding="utf-8")
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit(f"UI patch '{label}' expected exactly one match, got {count}")
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+replace_required(settings_path,
+'''    private val bg = Color.rgb(7, 13, 23)
+    private val ink = Color.rgb(238, 247, 255)
+    private val muted = Color.rgb(139, 158, 177)
+    private val accent: Int get() = Store.appAccent(this)
+    private val line = Color.rgb(39, 61, 79)
+    private val white = Color.rgb(17, 29, 43)
+''',
+'''    private val bg = Color.rgb(5, 10, 22)
+    private val ink = Color.rgb(239, 249, 255)
+    private val muted = Color.rgb(143, 169, 190)
+    private val accent: Int get() = Store.appAccent(this)
+    private val line = Color.rgb(38, 91, 112)
+    private val white = Color.rgb(13, 29, 46)
+''', "cyan palette")
+
+replace_required(settings_path,
+'''    private fun rounded(color: Int, radius: Int = 18, stroke: Int = 0): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (stroke != 0) setStroke(dp(1), stroke)
+        }
+''',
+'''    private fun rounded(color: Int, radius: Int = 18, stroke: Int = 0): GradientDrawable =
+        GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(color, Color.rgb(
+                (Color.red(color) + 10).coerceAtMost(255),
+                (Color.green(color) + 20).coerceAtMost(255),
+                (Color.blue(color) + 27).coerceAtMost(255)
+            ))
+        ).apply {
+            cornerRadius = dp(radius).toFloat()
+            if (stroke != 0) setStroke(dp(1), stroke)
+        }
+''', "gradient glass surfaces")
+
+replace_required(settings_path,
+'''    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(Color.rgb(15, 27, 41), 22, line)
+        setPadding(dp(16), dp(15), dp(16), dp(15))
+    }
+''',
+'''    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(Color.rgb(10, 25, 41), 22, line)
+        elevation = dp(3).toFloat()
+        setPadding(dp(17), dp(16), dp(17), dp(16))
+    }
+''', "glass cards")
+
+replace_required(settings_path,
+'''            background = rounded(Color.rgb(10, 20, 32), 13, line)
+            setPadding(dp(13), dp(10), dp(13), dp(10))
+''',
+'''            background = rounded(Color.rgb(7, 19, 34), 13, Color.rgb(39, 105, 130))
+            setPadding(dp(13), dp(11), dp(13), dp(11))
+''', "cyan input fields")
+
+replace_required(settings_path,
+'''        window.statusBarColor = Color.rgb(7, 13, 23)
+        window.navigationBarColor = Color.rgb(7, 13, 23)
+''',
+'''        window.statusBarColor = Color.rgb(5, 10, 22)
+        window.navigationBarColor = Color.rgb(5, 10, 22)
+''', "system bars")
+
+replace_required(settings_path,
+'''        page.addView(text("S C H E D U L E   /   GLASS", 11f, accent, true))
+        val heading = text("Моё расписание", 29f, ink, true)
+''',
+'''        page.addView(text("✦  S C H E D U L E   /   C Y A N", 11f, accent, true))
+        val heading = text("Расписание", 31f, ink, true)
+''', "screen header")
+
+replace_required(settings_path,
+'''            background = rounded(Color.rgb(10, 22, 35), 16, line)
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+''',
+'''            background = rounded(Color.rgb(8, 24, 40), 17, Color.rgb(35, 91, 116))
+            elevation = dp(2).toFloat()
+            setPadding(dp(13), dp(12), dp(13), dp(12))
+''', "lesson glass rows")
+
+replace_required(settings_path,
+'''            background = rounded(if (filled) accent else white, 14, if (filled) 0 else line)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+''',
+'''            background = rounded(if (filled) accent else white, 15, if (filled) 0 else line)
+            elevation = if (filled) dp(4).toFloat() else dp(1).toFloat()
+            setPadding(dp(17), dp(13), dp(17), dp(13))
+''', "cyan action buttons")
+
+# Give the widget timetable individual translucent-style cyan outlined rows.
+val widgetLayout = ROOT / "res/layout/widget_schedule.xml"
+val widgetXml = widgetLayout.read_text(encoding="utf-8")
+import re as _re
+widgetXml, row_count = _re.subn(
+    r'(android:id="@\+id/r[0-8]"\s*)',
+    r'\1android:background="@drawable/widget_row_bg"\n                android:paddingStart="7dp"\n                android:paddingEnd="7dp"\n',
+    widgetXml
+)
+if row_count != 9:
+    raise SystemExit(f"Widget row styling expected 9 rows, got {row_count}")
+widgetLayout.write_text(widgetXml, encoding="utf-8")
+
+drawable_dir = ROOT / "res/drawable"
+drawable_dir.mkdir(parents=True, exist_ok=True)
+(drawable_dir / "widget_row_bg.xml").write_text(
+    '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\\n'
+    '    <solid android:color="#14203950" />\\n'
+    '    <corners android:radius="8dp" />\\n'
+    '    <stroke android:width="1dp" android:color="#3347B8D0" />\\n'
+    '</shape>\\n',
+    encoding="utf-8"
+)
+print("Applied Glass + Cyan redesign to settings cards, lesson rows, inputs, buttons, and widget rows.")
+
+
