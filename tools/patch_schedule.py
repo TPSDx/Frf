@@ -235,3 +235,20 @@ replace_once(widget_path,
 ''')
 
 print("Classroom fields added to editor, saved storage, and widget.")
+
+# Install the user's chosen square app icon as the launcher icon.
+import shutil
+icon_source = Path("tools/app_icon.jpg")
+icon_target = ROOT / "res/mipmap-xxxhdpi/lesson_icon.jpg"
+icon_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(icon_source, icon_target)
+
+manifest = ROOT / "AndroidManifest.xml"
+manifest_text = manifest.read_text(encoding="utf-8")
+import re
+manifest_text, icon_count = re.subn(r'android:icon="[^"]+"', 'android:icon="@mipmap/lesson_icon"', manifest_text)
+manifest_text, round_count = re.subn(r'android:roundIcon="[^"]+"', 'android:roundIcon="@mipmap/lesson_icon"', manifest_text)
+if icon_count < 1:
+    raise SystemExit("Launcher icon attribute not found in AndroidManifest.xml")
+manifest.write_text(manifest_text, encoding="utf-8")
+print("Installed selected purple calendar/clock launcher icon.")
