@@ -138,7 +138,8 @@ replace_once(settings_path,
         }
         name.setSingleLine(true)
         name.ellipsize = android.text.TextUtils.TruncateAt.END
-        val nameLp = LinearLayout.LayoutParams(0, -2, 1f)
+        nameLp.width = 0
+        nameLp.weight = 1f
         lessonLine.addView(name, nameLp)
         val roomEdit = edit("#", room).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
