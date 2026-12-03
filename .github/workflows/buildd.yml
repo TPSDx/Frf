@@ -3,7 +3,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, glass-cyan-update]
   workflow_dispatch:
 
 jobs:
@@ -33,6 +33,8 @@ jobs:
           ' /tmp/source.yml | base64 -d | tar -xz --strip-components=1
 
           ls -la
+          python3 tools/patch_schedule.py
+
 
       - name: Set up Java
         uses: actions/setup-java@v4
