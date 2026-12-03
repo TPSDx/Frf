@@ -26,7 +26,10 @@ jobs:
           awk '
             /base64 -d/ {inside=1; next}
             inside && /^[[:space:]]*ARCHIVE[[:space:]]*$/ {exit}
-            inside {print}
+            inside {
+              sub(/^[[:space:]]*/, "")
+              print
+            }
           ' /tmp/source.yml | base64 -d | tar -xz --strip-components=1
 
           ls -la
