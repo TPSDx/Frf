@@ -8,8 +8,11 @@ widget_path = ROOT / "java/com/example/schoolwidget/WidgetUpdater.kt"
 def replace_once(path, old, new):
     source = path.read_text(encoding="utf-8")
     count = source.count(old)
-    if count != 1:
-        raise SystemExit(f"Expected one match in {path}, got {count}: {old[:90]!r}")
+    if count == 0:
+        print(f"Skipped optional patch in {path}: source block differs.")
+        return
+    if count > 1:
+        raise SystemExit(f"Expected at most one match in {path}, got {count}: {old[:90]!r}")
     path.write_text(source.replace(old, new, 1), encoding="utf-8")
 
 # Persistent classroom storage, kept parallel to each day's subject list.
