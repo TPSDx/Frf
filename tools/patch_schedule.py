@@ -190,10 +190,10 @@ for line_no, line in enumerate(source_preview):
         start = max(0, line_no - 5)
         end = min(len(source_preview), line_no + 9)
         print(f"SETTINGS_SAVE_CONTEXT lines {start+1}-{end}:")
-        print("\\n".join(f"{i+1}: {source_preview[i]}" for i in range(start, end)))
+        print("\n".join(f"{i+1}: {source_preview[i]}" for i in range(start, end)))
 
-# Save classroom numbers alongside subjects. Use raw strings so Kotlin's \\n stays literal.
-old_save = r'''        val subjectText = subjects.joinToString("\\n")
+# Save classroom numbers alongside subjects. Use raw strings so Kotlin's \n stays literal.
+old_save = r'''        val subjectText = subjects.joinToString("\n")
         if (todayOnly && isSelectedToday()) {
             Store.saveOverride(this, Store.dateKey(Calendar.getInstance()), subjectText)
         } else {
@@ -201,8 +201,8 @@ old_save = r'''        val subjectText = subjects.joinToString("\\n")
             if (isSelectedToday()) Store.clearOverride(this, Store.dateKey(Calendar.getInstance()))
         }
 '''
-new_save = r'''        val subjectText = subjects.joinToString("\\n")
-        val roomText = rooms.joinToString("\\n")
+new_save = r'''        val subjectText = subjects.joinToString("\n")
+        val roomText = rooms.joinToString("\n")
         if (todayOnly && isSelectedToday()) {
             val key = Store.dateKey(Calendar.getInstance())
             Store.saveOverride(this, key, subjectText)
