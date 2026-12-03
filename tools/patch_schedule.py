@@ -230,8 +230,10 @@ replace_once(widget_path,
 '''                rv.setTextViewText(nameIds[i], st.subjects[i])
 ''',
 '''                val room = st.rooms.getOrNull(i)?.trim()?.takeIf { it.isNotEmpty() }?.let { "  ·  №$it" } ?: ""
+                val subject = st.subjects[i].trim()
+                val shortSubject = if (room.isNotEmpty() && subject.length > 14) subject.take(13).trimEnd() + "…" else subject
                 rv.setTextViewTextSize(nameIds[i], TypedValue.COMPLEX_UNIT_SP, 14f)
-                rv.setTextViewText(nameIds[i], st.subjects[i] + room)
+                rv.setTextViewText(nameIds[i], shortSubject + room)
 ''')
 
 print("Classroom fields added to editor, saved storage, and widget.")
@@ -252,3 +254,28 @@ if icon_count < 1:
     raise SystemExit("Launcher icon attribute not found in AndroidManifest.xml")
 manifest.write_text(manifest_text, encoding="utf-8")
 print("Installed selected purple calendar/clock launcher icon.")
+
+# Android 8+ launchers require an adaptive icon resource. Keep the raster
+# mipmap above as the fallback for older Android versions.
+adaptive_dir = ROOT / "res/mipmap-anydpi-v26"
+foreground_dir = ROOT / "res/drawable-nodpi"
+values_dir = ROOT / "res/values"
+adaptive_dir.mkdir(parents=True, exist_ok=True)
+foreground_dir.mkdir(parents=True, exist_ok=True)
+values_dir.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(icon_source, foreground_dir / "lesson_icon_foreground.jpg")
+(adaptive_dir / "lesson_icon.xml").write_text(
+    '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\\n'
+    '    <background android:drawable="@color/lesson_icon_background" />\\n'
+    '    <foreground android:drawable="@drawable/lesson_icon_foreground" />\\n'
+    '</adaptive-icon>\\n',
+    encoding="utf-8"
+)
+(values_dir / "lesson_icon_colors.xml").write_text(
+    '<resources>\\n'
+    '    <color name="lesson_icon_background">#542B78</color>\\n'
+    '</resources>\\n',
+    encoding="utf-8"
+)
+print("Installed adaptive launcher icon for Android 8+.")
+
