@@ -229,7 +229,8 @@ replace_once(widget_path,
 replace_once(widget_path,
 '''                rv.setTextViewText(nameIds[i], st.subjects[i])
 ''',
-'''                val room = st.rooms.getOrNull(i)?.trim()?.takeIf { it.isNotEmpty() }?.let { "  ·  каб. $it" } ?: ""
+'''                val room = st.rooms.getOrNull(i)?.trim()?.takeIf { it.isNotEmpty() }?.let { "  ·  №$it" } ?: ""
+                rv.setTextViewTextSize(nameIds[i], TypedValue.COMPLEX_UNIT_SP, 18f)
                 rv.setTextViewText(nameIds[i], st.subjects[i] + room)
 ''')
 
