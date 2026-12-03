@@ -417,7 +417,7 @@ replace_required(settings_path,
 ''', "cyan action buttons")
 
 # Give the widget timetable individual translucent-style cyan outlined rows.
-val widgetLayout = ROOT / "res/layout/widget_schedule.xml"
+widgetLayout = ROOT / "res/layout/widget_schedule.xml"
 val widgetXml = widgetLayout.read_text(encoding="utf-8")
 import re as _re
 widgetXml, row_count = _re.subn(
