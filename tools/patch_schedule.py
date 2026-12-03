@@ -181,7 +181,7 @@ replace_once(settings_path,
 ''')
 
 replace_once(settings_path,
-'''        val subjectText = subjects.joinToString("\\n")
+'''        val subjectText = subjects.joinToString("\n")
         if (todayOnly && isSelectedToday()) {
             Store.saveOverride(this, Store.dateKey(Calendar.getInstance()), subjectText)
         } else {
@@ -189,8 +189,8 @@ replace_once(settings_path,
             if (isSelectedToday()) Store.clearOverride(this, Store.dateKey(Calendar.getInstance()))
         }
 ''',
-'''        val subjectText = subjects.joinToString("\\n")
-        val roomText = rooms.joinToString("\\n")
+'''        val subjectText = subjects.joinToString("\n")
+        val roomText = rooms.joinToString("\n")
         if (todayOnly && isSelectedToday()) {
             val key = Store.dateKey(Calendar.getInstance())
             Store.saveOverride(this, key, subjectText)
@@ -265,16 +265,16 @@ foreground_dir.mkdir(parents=True, exist_ok=True)
 values_dir.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(icon_source, foreground_dir / "lesson_icon_foreground.jpg")
 (adaptive_dir / "lesson_icon.xml").write_text(
-    '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\\n'
-    '    <background android:drawable="@color/lesson_icon_background" />\\n'
-    '    <foreground android:drawable="@drawable/lesson_icon_foreground" />\\n'
-    '</adaptive-icon>\\n',
+    '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+    '    <background android:drawable="@color/lesson_icon_background" />\n'
+    '    <foreground android:drawable="@drawable/lesson_icon_foreground" />\n'
+    '</adaptive-icon>\n',
     encoding="utf-8"
 )
 (values_dir / "lesson_icon_colors.xml").write_text(
-    '<resources>\\n'
-    '    <color name="lesson_icon_background">#542B78</color>\\n'
-    '</resources>\\n',
+    '<resources>\n'
+    '    <color name="lesson_icon_background">#542B78</color>\n'
+    '</resources>\n',
     encoding="utf-8"
 )
 print("Installed adaptive launcher icon for Android 8+.")
