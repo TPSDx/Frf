@@ -14,11 +14,11 @@ print("APP_LAYOUT_FILES", [str(p) for p in sorted((ROOT / "res").rglob("*.xml"))
 # Persist a compact source snapshot as a separate CI artifact for UI inspection.
 audit_parts = []
 for source_file in sorted((ROOT / "java").rglob("*.kt")):
-    audit_parts.append(f"\\n===== {source_file} =====\\n")
+    audit_parts.append(f"\n===== {source_file} =====\n")
     audit_parts.append(source_file.read_text(encoding="utf-8"))
 for source_file in sorted((ROOT / "res").rglob("*.xml")):
     if "layout" in str(source_file) or "values" in str(source_file):
-        audit_parts.append(f"\\n===== {source_file} =====\\n")
+        audit_parts.append(f"\n===== {source_file} =====\n")
         audit_parts.append(source_file.read_text(encoding="utf-8"))
 Path("app_source_audit.txt").write_text("".join(audit_parts), encoding="utf-8")
 print("Wrote app_source_audit.txt for UI inspection.")
@@ -432,11 +432,11 @@ widgetLayout.write_text(widgetXml, encoding="utf-8")
 drawable_dir = ROOT / "res/drawable"
 drawable_dir.mkdir(parents=True, exist_ok=True)
 (drawable_dir / "widget_row_bg.xml").write_text(
-    '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\\n'
-    '    <solid android:color="#14203950" />\\n'
-    '    <corners android:radius="8dp" />\\n'
-    '    <stroke android:width="1dp" android:color="#3347B8D0" />\\n'
-    '</shape>\\n',
+    '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
+    '    <solid android:color="#14203950" />\n'
+    '    <corners android:radius="8dp" />\n'
+    '    <stroke android:width="1dp" android:color="#3347B8D0" />\n'
+    '</shape>\n',
     encoding="utf-8"
 )
 print("Applied Glass + Cyan redesign to settings cards, lesson rows, inputs, buttons, and widget rows.")
