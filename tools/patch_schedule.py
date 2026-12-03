@@ -183,6 +183,15 @@ replace_once(settings_path,
         val bellsExisting = Store.parseBells(Store.bellsText(this)).toMutableList()
 ''')
 
+# Diagnostic: expose the exact save block from the archived source for a precise patch.
+source_preview = settings_path.read_text(encoding="utf-8").splitlines()
+for line_no, line in enumerate(source_preview):
+    if "subjectText" in line or "saveDay" in line or "saveOverride" in line:
+        start = max(0, line_no - 5)
+        end = min(len(source_preview), line_no + 9)
+        print(f"SETTINGS_SAVE_CONTEXT lines {start+1}-{end}:")
+        print("\\n".join(f"{i+1}: {source_preview[i]}" for i in range(start, end)))
+
 replace_once(settings_path,
 '''        val subjectText = subjects.joinToString("\n")
         if (todayOnly && isSelectedToday()) {
