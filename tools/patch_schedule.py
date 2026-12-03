@@ -132,22 +132,26 @@ replace_once(settings_path,
 
         val timeRow = LinearLayout(this).apply {
 ''',
-'''        row.addView(name, nameLp)
-
-        val roomRow = LinearLayout(this).apply {
+'''        val lessonLine = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        roomRow.addView(text("Кабинет", 12f, muted))
-        val roomEdit = edit("№", room).apply {
+        name.setSingleLine(true)
+        name.ellipsize = android.text.TextUtils.TruncateAt.END
+        val nameLp = LinearLayout.LayoutParams(0, -2, 1f)
+        lessonLine.addView(name, nameLp)
+        val roomEdit = edit("#", room).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            gravity = Gravity.CENTER
+            textSize = 14f
+            setPadding(dp(5), dp(10), dp(5), dp(10))
         }
-        val roomLp = LinearLayout.LayoutParams(dp(88), -2)
-        roomLp.leftMargin = dp(10)
-        roomRow.addView(roomEdit, roomLp)
-        val roomRowLp = LinearLayout.LayoutParams(-1, -2)
-        roomRowLp.topMargin = dp(7)
-        row.addView(roomRow, roomRowLp)
+        val roomLp = LinearLayout.LayoutParams(dp(58), -2)
+        roomLp.leftMargin = dp(8)
+        lessonLine.addView(roomEdit, roomLp)
+        val lessonLineLp = LinearLayout.LayoutParams(-1, -2)
+        lessonLineLp.topMargin = dp(8)
+        row.addView(lessonLine, lessonLineLp)
 
         val timeRow = LinearLayout(this).apply {
 ''')
@@ -180,10 +184,10 @@ replace_once(settings_path,
         roomFields.clear()
         for (i in 0 until lessonList.childCount) {
             val row = lessonList.getChildAt(i) as LinearLayout
-            val name = row.getChildAt(1) as EditText
-            val roomRow = row.getChildAt(2) as LinearLayout
-            val room = roomRow.getChildAt(1) as EditText
-            val timeRow = row.getChildAt(3) as LinearLayout
+            val lessonLine = row.getChildAt(1) as LinearLayout
+            val name = lessonLine.getChildAt(0) as EditText
+            val room = lessonLine.getChildAt(1) as EditText
+            val timeRow = row.getChildAt(2) as LinearLayout
             val time = timeRow.getChildAt(1) as EditText
             subjectFields.add(name)
             roomFields.add(room)
@@ -265,7 +269,7 @@ replace_once(widget_path,
 ''',
 '''                val room = st.rooms.getOrNull(i)?.trim()?.takeIf { it.isNotEmpty() }?.let { "  ·  №$it" } ?: ""
                 val subject = st.subjects[i].trim()
-                val shortSubject = if (room.isNotEmpty() && subject.length > 14) subject.take(13).trimEnd() + "…" else subject
+                val shortSubject = if (room.isNotEmpty() && subject.length > 10) subject.take(9).trimEnd() + "…" else subject
                 rv.setTextViewTextSize(nameIds[i], TypedValue.COMPLEX_UNIT_SP, 14f)
                 rv.setTextViewText(nameIds[i], shortSubject + room)
 ''')
@@ -297,12 +301,26 @@ values_dir = ROOT / "res/values"
 adaptive_dir.mkdir(parents=True, exist_ok=True)
 foreground_dir.mkdir(parents=True, exist_ok=True)
 values_dir.mkdir(parents=True, exist_ok=True)
-shutil.copyfile(icon_source, foreground_dir / "lesson_icon_foreground.jpg")
+# Vector artwork stays sharp on high-density Android launchers.
+vector_icon = '''<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M28,20h52a7,7 0,0 1,7 7v53a7,7 0,0 1,-7 7h-52a7,7 0,0 1,-7 -7v-53a7,7 0,0 1,7 -7z"/>
+    <path android:fillColor="#542B78" android:pathData="M21,37h66v7h-66z"/>
+    <path android:fillColor="#542B78" android:pathData="M34,14h6v17h-6zM68,14h6v17h-6z"/>
+    <path android:fillColor="#9B6BCE" android:pathData="M29,51h10v9h-10zM45,51h10v9h-10zM29,66h10v9h-10z"/>
+    <path android:fillColor="#542B78" android:pathData="M62,57a17,17 0,1 0,34 0a17,17 0,1 0,-34 0"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M77,45h4v13l8,5 -2,4 -10,-7z"/>
+    <path android:fillColor="#E9B8F4" android:pathData="M17,82c-6,-8 -3,-14 3,-15 1,-7 8,-9 12,-4 7,-2 12,4 9,10 3,7 -3,13 -10,11 -5,5 -12,3 -14,-2z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M28,72c-2,-5 3,-8 6,-5 4,-3 8,2 5,6 3,4 -2,8 -6,5 -4,3 -8,-2 -5,-6z"/>
+</vector>
+'''
+(foreground_dir / "lesson_icon_foreground.xml").write_text(vector_icon, encoding="utf-8")
 (adaptive_dir / "lesson_icon.xml").write_text(
-    '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-    '    <background android:drawable="@color/lesson_icon_background" />\n'
-    '    <foreground android:drawable="@drawable/lesson_icon_foreground" />\n'
-    '</adaptive-icon>\n',
+    '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\\n'
+    '    <background android:drawable="@color/lesson_icon_background" />\\n'
+    '    <foreground android:drawable="@drawable/lesson_icon_foreground" />\\n'
+    '</adaptive-icon>\\n',
     encoding="utf-8"
 )
 (values_dir / "lesson_icon_colors.xml").write_text(
