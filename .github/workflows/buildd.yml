@@ -39,6 +39,10 @@ jobs:
           for f in $(find app/src/main -type f \( -name '*.kt' -o -name 'AndroidManifest.xml' \) | sort); do
             echo "===== $f ====="
             sed -n '1,280p' "$f"
+            sed -n '281,620p' "$f"
+          done
+          echo "=== WIDGET LAYOUT ==="
+          cat app/src/main/res/layout/widget_schedule.xml
           done
 
       - name: Set up Java
