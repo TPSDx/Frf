@@ -5,6 +5,13 @@ settings_path = ROOT / "java/com/example/schoolwidget/SettingsActivity.kt"
 store_path = ROOT / "java/com/example/schoolwidget/Store.kt"
 widget_path = ROOT / "java/com/example/schoolwidget/WidgetUpdater.kt"
 
+# Temporary source audit: expose the real archived app UI before redesigning it.
+for source_file in sorted((ROOT / "java").rglob("*.kt")):
+    print(f"APP_SOURCE_BEGIN {source_file} bytes={source_file.stat().st_size}")
+    print(source_file.read_text(encoding="utf-8")[:14000])
+    print(f"APP_SOURCE_END {source_file}")
+print("APP_LAYOUT_FILES", [str(p) for p in sorted((ROOT / "res").rglob("*.xml")) if "layout" in str(p) or "values" in str(p)][:80])
+
 def replace_once(path, old, new):
     source = path.read_text(encoding="utf-8")
     count = source.count(old)
