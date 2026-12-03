@@ -19,10 +19,13 @@ jobs:
           curl -fsSL "https://raw.githubusercontent.com/TPSDx/Frf/d1777e4/.github/workflows/buildd.yml" -o /tmp/source.yml
 
       - name: Extract Android project
+        shell: bash
         run: |
+          set -euo pipefail
+
           awk '
             /base64 -d/ {inside=1; next}
-            inside && $0 == "ARCHIVE" {exit}
+            inside && /^[[:space:]]*ARCHIVE[[:space:]]*$/ {exit}
             inside {print}
           ' /tmp/source.yml | base64 -d | tar -xz --strip-components=1
 
