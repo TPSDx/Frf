@@ -287,7 +287,7 @@ print("Classroom fields added to editor, saved storage, and widget.")
 # Install the user's chosen square app icon as the launcher icon.
 import shutil
 icon_source = Path("tools/app_icon.jpg")
-icon_target = ROOT / "res/mipmap-xxxhdpi/lesson_icon.jpg"
+icon_target = ROOT / "res/mipmap-xxxhdpi/lesson_icon_bitmap.jpg"
 icon_target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(icon_source, icon_target)
 
@@ -311,7 +311,7 @@ foreground_dir.mkdir(parents=True, exist_ok=True)
 values_dir.mkdir(parents=True, exist_ok=True)
 # Reuse the same source artwork for the adaptive launcher icon and in-app icon.
 bitmap_icon = '''<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@mipmap/lesson_icon"
+    android:src="@mipmap/lesson_icon_bitmap"
     android:gravity="center" />
 '''
 (foreground_dir / "lesson_icon_foreground.xml").write_text(bitmap_icon, encoding="utf-8")
