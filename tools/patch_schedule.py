@@ -318,7 +318,7 @@ bitmap_icon = '''<bitmap xmlns:android="http://schemas.android.com/apk/res/andro
 (adaptive_dir / "lesson_icon.xml").write_text(
     '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
     '    <background android:drawable="@color/lesson_icon_background" />\n'
-    '    <foreground android:drawable="@drawable/lesson_icon_foreground" />\n'
+    '    <foreground android:drawable="@mipmap/lesson_icon_bitmap" />\n'
     '</adaptive-icon>\n',
     encoding="utf-8"
 )
