@@ -1,6 +1,6 @@
 
 name: Build APK
-# Rebuild after adaptive launcher icon foreground fix
+# Rebuild after standard and adaptive launcher icon fix
 
 on:
   push:
