@@ -284,11 +284,19 @@ replace_once(widget_path,
 
 print("Classroom fields added to editor, saved storage, and widget.")
 
-# Install the user's chosen square app icon as the launcher icon.
+# Use a single conventional raster launcher icon. This avoids Android/launcher
+# adaptive-layer resolution differences that previously showed only its background.
 import shutil
 icon_source = Path("tools/app_icon.jpg")
-icon_target = ROOT / "res/mipmap-xxxhdpi/lesson_icon_bitmap.jpg"
-icon_target.parent.mkdir(parents=True, exist_ok=True)
+mipmap_root = ROOT / "res"
+icon_dir = mipmap_root / "mipmap-xxxhdpi"
+icon_dir.mkdir(parents=True, exist_ok=True)
+
+# Remove competing adaptive/vector/raster resources with the same launcher name.
+for folder in mipmap_root.glob("mipmap-*"):
+    for candidate in folder.glob("ic_launcher.*"):
+        candidate.unlink()
+icon_target = icon_dir / "ic_launcher.jpg"
 shutil.copyfile(icon_source, icon_target)
 
 manifest = ROOT / "AndroidManifest.xml"
@@ -299,38 +307,7 @@ manifest_text, round_count = re.subn(r'android:roundIcon="[^"]+"', 'android:roun
 if icon_count < 1:
     raise SystemExit("Launcher icon attribute not found in AndroidManifest.xml")
 manifest.write_text(manifest_text, encoding="utf-8")
-print("Installed selected purple calendar/clock launcher icon.")
-
-# Android 8+ launchers require an adaptive icon resource. Keep the raster
-# mipmap above as the fallback for older Android versions.
-adaptive_dir = ROOT / "res/mipmap-anydpi-v26"
-foreground_dir = ROOT / "res/drawable-nodpi"
-values_dir = ROOT / "res/values"
-adaptive_dir.mkdir(parents=True, exist_ok=True)
-foreground_dir.mkdir(parents=True, exist_ok=True)
-values_dir.mkdir(parents=True, exist_ok=True)
-# Use Android's conventional launcher resource name so the launcher and
-# manifest resolve the same adaptive icon on all supported launchers.
-bitmap_icon = '''<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@mipmap/lesson_icon_bitmap"
-    android:gravity="center" />
-'''
-(foreground_dir / "lesson_icon_foreground.xml").write_text(bitmap_icon, encoding="utf-8")
-adaptive_icon_xml = (
-    '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-    '    <background android:drawable="@color/lesson_icon_background" />\n'
-    '    <foreground android:drawable="@mipmap/lesson_icon_bitmap" />\n'
-    '</adaptive-icon>\n'
-)
-(adaptive_dir / "ic_launcher.xml").write_text(adaptive_icon_xml, encoding="utf-8")
-(adaptive_dir / "lesson_icon.xml").write_text(adaptive_icon_xml, encoding="utf-8")
-(values_dir / "lesson_icon_colors.xml").write_text(
-    '<resources>\n'
-    '    <color name="lesson_icon_background">#542B78</color>\n'
-    '</resources>\n',
-    encoding="utf-8"
-)
-print("Installed adaptive launcher icon for Android 8+.")
+print("Installed one raster purple calendar/clock launcher icon for all Android launchers.")
 
 # Glass + Cyan visual refresh for the actual settings screen and widget.
 def replace_required(path, old, new, label):
