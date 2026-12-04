@@ -463,7 +463,7 @@ def add_room_view(match):
     return block + "\n" + room_view
 
 widgetXml, room_count = _re.subn(
-    r'<TextView\s+android:id="@\+id/n([0-8])"[^>]*>.*?</TextView>',
+    r'<TextView\s+android:id="@\+id/n([0-8])"[^>]*/>',
     add_room_view,
     widgetXml,
     flags=_re.S
