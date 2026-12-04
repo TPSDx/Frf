@@ -247,6 +247,13 @@ settings_path.write_text(settings_path.read_text(encoding="utf-8").replace(old_s
 
 # Include the room next to the subject in every widget timetable row.
 replace_once(widget_path,
+'''    private val nameIds = intArrayOf(R.id.n0, R.id.n1, R.id.n2, R.id.n3, R.id.n4, R.id.n5, R.id.n6, R.id.n7, R.id.n8)
+''',
+'''    private val nameIds = intArrayOf(R.id.n0, R.id.n1, R.id.n2, R.id.n3, R.id.n4, R.id.n5, R.id.n6, R.id.n7, R.id.n8)
+    private val roomIds = intArrayOf(R.id.room0, R.id.room1, R.id.room2, R.id.room3, R.id.room4, R.id.room5, R.id.room6, R.id.room7, R.id.room8)
+''')
+
+replace_once(widget_path,
 '''    private class State(val subjects: List<String>, val bells: List<Pair<Int, Int>>) {
 ''',
 '''    private class State(val subjects: List<String>, val rooms: List<String>, val bells: List<Pair<Int, Int>>) {
@@ -268,11 +275,11 @@ replace_once(widget_path,
 replace_once(widget_path,
 '''                rv.setTextViewText(nameIds[i], st.subjects[i])
 ''',
-'''                val room = st.rooms.getOrNull(i)?.trim()?.takeIf { it.isNotEmpty() }?.let { "  ·  №$it" } ?: ""
-                val subject = st.subjects[i].trim()
-                val shortSubject = if (room.isNotEmpty() && subject.length > 10) subject.take(9).trimEnd() + "…" else subject
+'''                val room = st.rooms.getOrNull(i)?.trim().orEmpty()
                 rv.setTextViewTextSize(nameIds[i], TypedValue.COMPLEX_UNIT_SP, 14f)
-                rv.setTextViewText(nameIds[i], shortSubject + room)
+                rv.setTextViewText(nameIds[i], st.subjects[i].trim())
+                rv.setViewVisibility(roomIds[i], if (room.isEmpty()) View.GONE else View.VISIBLE)
+                rv.setTextViewText(roomIds[i], room)
 ''')
 
 print("Classroom fields added to editor, saved storage, and widget.")
@@ -302,21 +309,12 @@ values_dir = ROOT / "res/values"
 adaptive_dir.mkdir(parents=True, exist_ok=True)
 foreground_dir.mkdir(parents=True, exist_ok=True)
 values_dir.mkdir(parents=True, exist_ok=True)
-# Vector artwork stays sharp on high-density Android launchers.
-vector_icon = '''<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M28,20h52a7,7 0,0 1,7 7v53a7,7 0,0 1,-7 7h-52a7,7 0,0 1,-7 -7v-53a7,7 0,0 1,7 -7z"/>
-    <path android:fillColor="#542B78" android:pathData="M21,37h66v7h-66z"/>
-    <path android:fillColor="#542B78" android:pathData="M34,14h6v17h-6zM68,14h6v17h-6z"/>
-    <path android:fillColor="#9B6BCE" android:pathData="M29,51h10v9h-10zM45,51h10v9h-10zM29,66h10v9h-10z"/>
-    <path android:fillColor="#542B78" android:pathData="M62,57a17,17 0,1 0,34 0a17,17 0,1 0,-34 0"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M77,45h4v13l8,5 -2,4 -10,-7z"/>
-    <path android:fillColor="#E9B8F4" android:pathData="M17,82c-6,-8 -3,-14 3,-15 1,-7 8,-9 12,-4 7,-2 12,4 9,10 3,7 -3,13 -10,11 -5,5 -12,3 -14,-2z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M28,72c-2,-5 3,-8 6,-5 4,-3 8,2 5,6 3,4 -2,8 -6,5 -4,3 -8,-2 -5,-6z"/>
-</vector>
+# Reuse the same source artwork for the adaptive launcher icon and in-app icon.
+bitmap_icon = '''<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@mipmap/lesson_icon"
+    android:gravity="center" />
 '''
-(foreground_dir / "lesson_icon_foreground.xml").write_text(vector_icon, encoding="utf-8")
+(foreground_dir / "lesson_icon_foreground.xml").write_text(bitmap_icon, encoding="utf-8")
 (adaptive_dir / "lesson_icon.xml").write_text(
     '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
     '    <background android:drawable="@color/lesson_icon_background" />\n'
@@ -438,6 +436,39 @@ replace_required(settings_path,
 # Give the widget timetable individual translucent-style cyan outlined rows.
 widgetLayout = ROOT / "res/layout/widget_schedule.xml"
 widgetXml = widgetLayout.read_text(encoding="utf-8")
+# Reserve a dedicated right-hand badge for each classroom number.
+def add_room_view(match):
+    idx = match.group(1)
+    block = match.group(0)
+    block = _re.sub(r'android:layout_width="match_parent"', 'android:layout_width="0dp"\n                    android:layout_weight="1"', block, count=1)
+    room_view = (
+        '                <TextView\n'
+        f'                    android:id="@+id/room{idx}"\n'
+        '                    android:layout_width="wrap_content"\n'
+        '                    android:layout_height="wrap_content"\n'
+        '                    android:layout_marginStart="6dp"\n'
+        '                    android:background="@drawable/widget_room_bg"\n'
+        '                    android:gravity="center"\n'
+        '                    android:minWidth="28dp"\n'
+        '                    android:paddingStart="7dp"\n'
+        '                    android:paddingEnd="7dp"\n'
+        '                    android:paddingTop="3dp"\n'
+        '                    android:paddingBottom="3dp"\n'
+        '                    android:singleLine="true"\n'
+        '                    android:textColor="#26DCF5"\n'
+        '                    android:textSize="12sp"\n'
+        '                    android:textStyle="bold" />'
+    )
+    return block + "\n" + room_view
+
+widgetXml, room_count = _re.subn(
+    r'<TextView\s+android:id="@\+id/n([0-8])"[^>]*>.*?</TextView>',
+    add_room_view,
+    widgetXml,
+    flags=_re.S
+)
+if room_count != 9:
+    raise SystemExit(f"Expected 9 title views for classroom badges, got {room_count}")
 import re as _re
 widgetXml, row_count = _re.subn(
     r'(android:id="@\+id/r[0-8]"\s*)',
@@ -450,6 +481,14 @@ widgetLayout.write_text(widgetXml, encoding="utf-8")
 
 drawable_dir = ROOT / "res/drawable"
 drawable_dir.mkdir(parents=True, exist_ok=True)
+(drawable_dir / "widget_room_bg.xml").write_text(
+    '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
+    '    <solid android:color="#2034AFC4" />\n'
+    '    <corners android:radius="7dp" />\n'
+    '    <stroke android:width="1dp" android:color="#6634D7F2" />\n'
+    '</shape>\n',
+    encoding="utf-8"
+)
 (drawable_dir / "widget_row_bg.xml").write_text(
     '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
     '    <solid android:color="#14203950" />\n'
