@@ -1,6 +1,6 @@
 
 name: Build APK
-# Rebuild after standard and adaptive launcher icon fix
+# Rebuild after raster launcher icon fix
 
 on:
   push:
@@ -36,12 +36,9 @@ jobs:
           ls -la
           test -f tools/app_icon.jpg
           python3 tools/patch_schedule.py
-          test -f app/src/main/res/mipmap-xxxhdpi/lesson_icon_bitmap.jpg
-          test -f app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-          test -f app/src/main/res/mipmap-anydpi-v26/lesson_icon.xml
-          test -f app/src/main/res/drawable-nodpi/lesson_icon_foreground.xml
+          test -f app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg
           grep -q 'android:icon="@mipmap/ic_launcher"' app/src/main/AndroidManifest.xml
-          echo "Verified: classroom patch and adaptive launcher icon are present."
+          echo "Verified: classroom patch and raster launcher icon are present."
 
 
       - name: Set up Java
