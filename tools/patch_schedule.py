@@ -434,6 +434,7 @@ replace_required(settings_path,
 ''', "cyan action buttons")
 
 # Give the widget timetable individual translucent-style cyan outlined rows.
+import re as _re
 widgetLayout = ROOT / "res/layout/widget_schedule.xml"
 widgetXml = widgetLayout.read_text(encoding="utf-8")
 # Reserve a dedicated right-hand badge for each classroom number.
