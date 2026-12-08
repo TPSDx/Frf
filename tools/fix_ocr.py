@@ -40,7 +40,7 @@ replacement = r'''    private fun hocrToReviewText(hocr: String): String {
         val left = words.minOf { it.x1 }
         val right = words.maxOf { it.x2 }
         val width = (right - left).coerceAtLeast(1)
-        val roomColumnStart = left + (width * 0.64f).toInt()
+        val roomColumnStart = left + (width * 0.77f).toInt()
         val tableWords = words.filter { it.cy > sixthHeader.cy }
             .sortedWith(compareBy<Word> { it.cy }.thenBy { it.cx })
         if (tableWords.isEmpty()) return ""
@@ -128,3 +128,119 @@ replacement = r'''    private fun hocrToReviewText(hocr: String): String {
 source = source[:start] + replacement + source[end:]
 path.write_text(source, encoding="utf-8")
 print("Installed sixth-grade table OCR: normal rows + M subgroup, D subgroup excluded, room read from same row.")
+
+
+# Full-resolution camera capture, while keeping the existing gallery picker.
+settings_path = Path("app/src/main/java/com/example/schoolwidget/SettingsActivity.kt")
+source = settings_path.read_text(encoding="utf-8")
+
+for line in ["import android.net.Uri", "import android.provider.MediaStore", "import androidx.core.content.FileProvider"]:
+    if line not in source:
+        anchor = "import android.content.Intent\n"
+        if anchor not in source:
+            raise SystemExit("Cannot find Kotlin import anchor")
+        source = source.replace(anchor, anchor + line + "\n", 1)
+
+if "private var cameraPhotoFile: File? = null" not in source:
+    anchor = "    private val subjectFields = mutableListOf<EditText>()"
+    if anchor not in source:
+        raise SystemExit("Cannot find SettingsActivity field insertion point")
+    source = source.replace(anchor, "    private var cameraPhotoFile: File? = null\n" + anchor, 1)
+
+old_button = """        val photoImport = button("▧  Заполнить расписание по фото")
+        val photoImportLp = LinearLayout.LayoutParams(-1, -2)
+        photoImportLp.topMargin = dp(12)
+        lessonsCard.addView(photoImport, photoImportLp)
+        photoImport.setOnClickListener {
+            val picker = Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "image/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+            }
+            startActivityForResult(Intent.createChooser(picker, "Выбери фото расписания"), 721)
+        }
+"""
+new_button = """        val cameraImport = button("📷  Сфотографировать расписание")
+        val cameraImportLp = LinearLayout.LayoutParams(-1, -2)
+        cameraImportLp.topMargin = dp(12)
+        lessonsCard.addView(cameraImport, cameraImportLp)
+        cameraImport.setOnClickListener {
+            try {
+                val photo = File.createTempFile("schedule_camera_", ".jpg", cacheDir)
+                cameraPhotoFile = photo
+                val outputUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", photo)
+                val camera = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                    putExtra(MediaStore.EXTRA_OUTPUT, outputUri)
+                    addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivityForResult(camera, 722)
+            } catch (e: Exception) {
+                Toast.makeText(this, "Не удалось открыть камеру: \${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+        val photoImport = button("▧  Выбрать фото из галереи")
+        val photoImportLp = LinearLayout.LayoutParams(-1, -2)
+        photoImportLp.topMargin = dp(8)
+        lessonsCard.addView(photoImport, photoImportLp)
+        photoImport.setOnClickListener {
+            val picker = Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "image/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+            }
+            startActivityForResult(Intent.createChooser(picker, "Выбери фото расписания"), 721)
+        }
+"""
+if old_button not in source:
+    raise SystemExit("Existing photo import button block not found")
+source = source.replace(old_button, new_button, 1)
+
+old_guard = """        if (requestCode != 721 || resultCode != RESULT_OK || data?.data == null) return
+        try {
+            val bitmap = contentResolver.openInputStream(data.data!!)?.use {
+                BitmapFactory.decodeStream(it)
+            } ?: throw IllegalArgumentException("Could not decode image")
+"""
+new_guard = """        if ((requestCode != 721 && requestCode != 722) || resultCode != RESULT_OK) return
+        try {
+            val imageUri: Uri? = if (requestCode == 721) {
+                data?.data
+            } else {
+                cameraPhotoFile?.let { FileProvider.getUriForFile(this, "$packageName.fileprovider", it) }
+            }
+            if (imageUri == null) throw IllegalArgumentException("Image URI is missing")
+            val bitmap = contentResolver.openInputStream(imageUri)?.use {
+                BitmapFactory.decodeStream(it)
+            } ?: throw IllegalArgumentException("Could not decode image")
+"""
+if old_guard not in source:
+    raise SystemExit("Existing image picker result handler not found")
+source = source.replace(old_guard, new_guard, 1)
+settings_path.write_text(source, encoding="utf-8")
+
+manifest = Path("app/src/main/AndroidManifest.xml")
+manifest_text = manifest.read_text(encoding="utf-8")
+provider = """        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="\${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+"""
+if "androidx.core.content.FileProvider" not in manifest_text:
+    if "</application>" not in manifest_text:
+        raise SystemExit("Cannot locate application end tag in AndroidManifest.xml")
+    manifest_text = manifest_text.replace("</application>", provider + "    </application>", 1)
+manifest.write_text(manifest_text, encoding="utf-8")
+
+xml_dir = Path("app/src/main/res/xml")
+xml_dir.mkdir(parents=True, exist_ok=True)
+(xml_dir / "file_paths.xml").write_text(
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<paths xmlns:android="http://schemas.android.com/apk/res/android">\n'
+    '    <cache-path name="camera_photos" path="." />\n'
+    '</paths>\n',
+    encoding="utf-8"
+)
+print("Added full-resolution camera capture with FileProvider; gallery picker remains available.")
