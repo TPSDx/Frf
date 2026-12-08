@@ -81,3 +81,5 @@ jobs:
 # Trigger fresh build after class-6 OCR parser correction.
 
 # Rebuild with hardened HOCR parser and raw OCR fallback.
+
+# Rebuild with class-6 table-aware OCR correction.
