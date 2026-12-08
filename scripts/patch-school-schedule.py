@@ -87,4 +87,22 @@ layout.write_text("""<?xml version="1.0" encoding="utf-8"?>
 </FrameLayout>
 """)
 
-print("Patched OCR to use Tesseract Russian traineddata and fixed widget loading layout.")
+
+# Fix Kotlin syntax and strip the next section's documentation accidentally appended
+# to ScheduleWidget.kt in the generated source archive.
+models = root / "app/src/main/java/com/example/schedule/model/LessonModels.kt"
+s = models.read_text()
+bad = 'idx == 0 ? "Уроки ещё не начались" : "Перемена"'
+good = 'if (idx == 0) "Уроки ещё не начались" else "Перемена"'
+if bad not in s:
+    raise SystemExit("Expected invalid Kotlin ternary was not found in LessonModels.kt")
+models.write_text(s.replace(bad, good))
+
+widget = root / "app/src/main/java/com/example/schedule/widget/ScheduleWidget.kt"
+s = widget.read_text()
+marker = "\\nЭтап 5. Импорт расписания"
+if marker in s:
+    s = s.split(marker, 1)[0].rstrip() + "\\n"
+widget.write_text(s)
+
+print("Patched Russian OCR, Kotlin syntax, widget source boundary, and loading layout.")
