@@ -21,6 +21,13 @@ jobs:
           mkdir -p project
           unzip -q SchoolScheduleNew_project.zip -d project
 
+      - name: Inspect OCR dependency and imports
+        run: |
+          echo "=== Gradle dependencies ==="
+          grep -RniE 'mlkit|text-recognition' project --include='*.gradle' --include='*.gradle.kts'
+          echo "=== OCR Kotlin references ==="
+          grep -RniE 'CyrillicText|TextRecognition|TextRecognizerOptions|com.google.mlkit' project --include='*.kt' || true
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
