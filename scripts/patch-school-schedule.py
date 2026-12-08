@@ -100,9 +100,9 @@ models.write_text(s.replace(bad, good))
 
 widget = root / "app/src/main/java/com/example/schedule/widget/ScheduleWidget.kt"
 s = widget.read_text()
-marker = "\\nЭтап 5. Импорт расписания"
+marker = "Этап 5. Импорт расписания"
 if marker in s:
-    s = s.split(marker, 1)[0].rstrip() + "\\n"
+    s = s[:s.index(marker)].rstrip() + "\\n"
 widget.write_text(s)
 
 print("Patched Russian OCR, Kotlin syntax, widget source boundary, and loading layout.")
