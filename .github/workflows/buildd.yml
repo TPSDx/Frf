@@ -55,6 +55,12 @@ jobs:
               p.write_text(s)
           print("AndroidX Core dependency present in", p)
           print("\n".join(line for line in p.read_text().splitlines() if "androidx.core:core" in line))
+          gp = Path("gradle.properties")
+          props = gp.read_text() if gp.exists() else ""
+          if "android.useAndroidX=true" not in props:
+              props = props.rstrip() + "\nandroid.useAndroidX=true\n"
+              gp.write_text(props)
+          print("AndroidX enabled in", gp)
           PY
           mkdir -p app/src/main/assets/tessdata
           curl -fsSL "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/rus.traineddata" -o app/src/main/assets/tessdata/rus.traineddata
