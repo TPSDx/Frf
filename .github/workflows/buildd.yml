@@ -83,3 +83,5 @@ jobs:
 # Rebuild with hardened HOCR parser and raw OCR fallback.
 
 # Rebuild with class-6 table-aware OCR correction.
+
+# Rebuild after correcting Python patch-script slicing.
