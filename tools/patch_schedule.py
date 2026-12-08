@@ -227,8 +227,7 @@ old_save = r'''        val subjectText = subjects.joinToString("\n")
 new_save = r'''        val subjectText = subjects.joinToString("\n")
         val roomText = rooms.joinToString("\n")
         if (todayOnly && isSelectedToday()) {
-            val key = Store.dateKey(Calendar.getInstance())            Store.saveOverride(this, key, subjectText)
-            Store.saveRoomOverride(this, key, roomText)
+            val key = Store.dateKey(Calendar.getInstance())            Store.saveOverride(this, key, subjectText)            Store.saveRoomOverride(this, key, roomText)
         } else {
             Store.saveDay(this, dows[selectedDay], subjectText)
             Store.saveRooms(this, dows[selectedDay], roomText)
@@ -610,3 +609,82 @@ replace_required(settings_path,
 ''', "OCR import functions")
 
 print("Added photo import with on-device ML Kit OCR, editable recognition review, and schedule parsing.")
+
+# ML Kit v2 has no dedicated Cyrillic script model; use Tesseract Russian OCR instead.
+gradle_text = gradle_file.read_text(encoding="utf-8")
+gradle_text = gradle_text.replace('implementation("com.google.mlkit:text-recognition:16.0.1")', 'implementation("com.rmtheis:tess-two:9.1.0")')
+gradle_file.write_text(gradle_text, encoding="utf-8")
+
+settings_source = settings_path.read_text(encoding="utf-8")
+settings_source = settings_source.replace(
+    "import com.google.mlkit.vision.common.InputImage\nimport com.google.mlkit.vision.text.TextRecognition\nimport com.google.mlkit.vision.text.latin.TextRecognizerOptions\n",
+    "import android.graphics.BitmapFactory\nimport com.googlecode.tesseract.android.TessBaseAPI\nimport java.io.File\nimport java.io.FileOutputStream\n"
+)
+old_ocr_callback = '''    @Deprecated("Use the photo picker result callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 721 || resultCode != RESULT_OK || data?.data == null) return
+        try {
+            val image = InputImage.fromFilePath(this, data.data!!)
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            recognizer.process(image)
+                .addOnSuccessListener { result ->
+                    if (result.text.isBlank()) {
+                        Toast.makeText(this, "Не удалось прочитать текст. Попробуй фото чётче.", Toast.LENGTH_LONG).show()
+                    } else {
+                        showOcrReview(result.text)
+                    }
+                }
+                .addOnFailureListener {
+                    Toast.makeText(this, "Ошибка распознавания фото", Toast.LENGTH_LONG).show()
+                }
+        } catch (_: Exception) {
+            Toast.makeText(this, "Не удалось открыть это изображение", Toast.LENGTH_LONG).show()
+        }
+    }
+'''
+new_ocr_callback = '''    @Deprecated("Use the photo picker result callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 721 || resultCode != RESULT_OK || data?.data == null) return
+        try {
+            val bitmap = contentResolver.openInputStream(data.data!!)?.use {
+                BitmapFactory.decodeStream(it)
+            } ?: throw IllegalArgumentException("Image could not be decoded")
+            Toast.makeText(this, "Распознаю текст на устройстве…", Toast.LENGTH_SHORT).show()
+            Thread {
+                var recognized = ""
+                try {
+                    val tessData = File(filesDir, "tessdata")
+                    tessData.mkdirs()
+                    val trainedData = File(tessData, "rus.traineddata")
+                    if (!trainedData.exists()) {
+                        assets.open("tessdata/rus.traineddata").use { input ->
+                            FileOutputStream(trainedData).use { output -> input.copyTo(output) }
+                        }
+                    }
+                    val api = TessBaseAPI()
+                    if (api.init(filesDir.absolutePath, "rus")) {
+                        api.setImage(bitmap)
+                        recognized = api.utF8Text.orEmpty()
+                        api.end()
+                    }
+                } catch (_: Exception) {}
+                runOnUiThread {
+                    if (recognized.isBlank()) {
+                        Toast.makeText(this, "Не удалось распознать текст. Выбери фото чётче и без наклона.", Toast.LENGTH_LONG).show()
+                    } else {
+                        showOcrReview(recognized)
+                    }
+                }
+            }.start()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Не удалось открыть это изображение", Toast.LENGTH_LONG).show()
+        }
+    }
+'''
+if old_ocr_callback not in settings_source:
+    raise SystemExit("OCR callback block not found for Tesseract replacement.")
+settings_source = settings_source.replace(old_ocr_callback, new_ocr_callback, 1)
+settings_path.write_text(settings_source, encoding="utf-8")
+print("Switched OCR engine to offline Tesseract Russian traineddata.")
