@@ -46,8 +46,8 @@ jobs:
           required = {
               "camera import": "MediaStore.ACTION_IMAGE_CAPTURE",
               "gallery import": "ACTION_GET_CONTENT",
-              "camera result": "requestCode == 722",
-              "gallery result": "requestCode == 721",
+              "camera result": "requestCode != 722",
+              "gallery result": "requestCode != 721",
               "hOCR engine": "api.getHOCRText(0)",
               "coordinate parser": "hocrToReviewText(hocr)",
               "review screen": "showOcrReview(recognized)",
