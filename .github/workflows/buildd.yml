@@ -83,3 +83,5 @@ jobs:
 # Rebuild with class-6 table-aware OCR correction.
 # Rebuild after correcting Python patch-script slicing.
 # Run the final table-aware OCR patch after unpacking the original project.
+
+# Rebuild with AndroidX Core dependency required by camera FileProvider.
