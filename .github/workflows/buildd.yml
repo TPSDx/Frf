@@ -75,3 +75,5 @@ jobs:
         with:
           name: app-source-audit
           path: app_source_audit.txt
+
+# Trigger fresh build after class-6 OCR parser correction.
