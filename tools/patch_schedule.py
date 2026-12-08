@@ -845,3 +845,91 @@ parser = r'''    private fun importRecognizedSchedule(raw: String) {
 settings_text = settings_text[:start] + parser + settings_text[end:]
 settings_path.write_text(settings_text, encoding="utf-8")
 print("Installed coordinate-based hOCR extraction: class 6 column, boys rows, same-line classroom numbers.")
+
+
+# Harden HOCR extraction: Tesseract may emit attributes in varying order, and
+# the whole-page OCR can miss the class header on ruled/tilted tables.
+settings_text = settings_path.read_text(encoding="utf-8")
+hocr_start = "    private fun hocrToReviewText(hocr: String): String {"
+hocr_end = "    private fun showOcrReview(ocrText: String) {"
+if hocr_start not in settings_text or hocr_end not in settings_text:
+    raise SystemExit("Cannot locate HOCR helper boundaries.")
+new_hocr = r'''    private fun hocrToReviewText(hocr: String): String {
+        data class Word(val text: String, val x1: Int, val y1: Int, val x2: Int, val y2: Int) {
+            val cx: Int get() = (x1 + x2) / 2
+            val cy: Int get() = (y1 + y2) / 2
+        }
+        val spanRegex = Regex("""<span\b([^>]*)>(.*?)</span>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        val words = spanRegex.findAll(hocr).mapNotNull { m ->
+            val attrs = m.groupValues[1]
+            if (!Regex("""\bclass=['"][^'"]*ocrx_word""", RegexOption.IGNORE_CASE).containsMatchIn(attrs)) return@mapNotNull null
+            val bbox = Regex("""\bbbox\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)""").find(attrs) ?: return@mapNotNull null
+            val t = m.groupValues[2].replace(Regex("<[^>]+>"), "")
+                .replace("&amp;", "&").replace("&quot;", "\"")
+                .replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").trim()
+            if (t.isBlank()) null else Word(
+                t, bbox.groupValues[1].toInt(), bbox.groupValues[2].toInt(),
+                bbox.groupValues[3].toInt(), bbox.groupValues[4].toInt()
+            )
+        }.toList()
+        if (words.isEmpty()) return ""
+        val top = words.minOf { it.y1 }
+        val headerCandidates = words.filter {
+            it.y1 <= top + 420 && it.text.matches(Regex("(?:[5-9]|1[01]|б)", RegexOption.IGNORE_CASE))
+        }
+        val sixthHeader = headerCandidates.filter { it.text == "6" || it.text.equals("б", true) }
+            .minByOrNull { it.y1 } ?: return ""
+        val neighboringHeaders = headerCandidates.filter { it !== sixthHeader && it.text != sixthHeader.text }
+        val leftHeader = neighboringHeaders.filter { it.cx < sixthHeader.cx }.maxByOrNull { it.cx }
+        val rightHeader = neighboringHeaders.filter { it.cx > sixthHeader.cx }.minByOrNull { it.cx }
+        val leftBound = leftHeader?.let { (it.cx + sixthHeader.cx) / 2 } ?: Int.MIN_VALUE
+        val rightBound = rightHeader?.let { (it.cx + sixthHeader.cx) / 2 } ?: Int.MAX_VALUE
+        val columnWords = words.filter { it.cy > sixthHeader.cy && it.cx in leftBound..rightBound }
+            .sortedWith(compareBy<Word> { it.cy }.thenBy { it.cx })
+        if (columnWords.isEmpty()) return ""
+        val medianHeight = columnWords.map { it.y2 - it.y1 }.sorted().let { it[it.size / 2] }
+        val lineTolerance = (medianHeight * 0.9f).toInt().coerceIn(12, 48)
+        val lines = mutableListOf<MutableList<Word>>()
+        columnWords.forEach { word ->
+            val line = lines.lastOrNull()
+            if (line == null || kotlin.math.abs(line.map { it.cy }.average().toInt() - word.cy) > lineTolerance) {
+                lines.add(mutableListOf(word))
+            } else line.add(word)
+        }
+        val output = mutableListOf<String>()
+        lines.forEach { line ->
+            val ordered = line.sortedBy { it.cx }
+            val groupWord = ordered.firstOrNull { it.text.equals("м", true) } ?: return@forEach
+            val room = ordered.firstOrNull {
+                it.cx > groupWord.cx && it.text.matches(Regex("\\d{1,3}"))
+            }?.text.orEmpty()
+            val subject = ordered.filter {
+                it !== groupWord && !(it.cx > groupWord.cx && it.text.matches(Regex("\\d{1,3}")))
+            }.joinToString(" ") { it.text }
+                .replace(Regex("[^А-Яа-яЁёA-Za-z. -]"), " ")
+                .replace(Regex("\\s+"), " ").trim().trim('.', '-', ' ')
+            if (subject.length >= 2) output.add("$subject | $room")
+        }
+        return output.joinToString("\n")
+    }
+
+'''
+start = settings_text.index(hocr_start)
+end = settings_text.index(hocr_end, start)
+settings_text = settings_text[:start] + new_hocr + settings_text[end:]
+# Use hOCR coordinate extraction first, but always fall back to raw Russian OCR
+# so the user can inspect/correct it instead of getting an opaque failure toast.
+settings_text = settings_text.replace(
+    'recognized = api.getHOCRText(0).orEmpty()',
+    'val hocr = api.getHOCRText(0).orEmpty()\n                        recognized = hocrToReviewText(hocr)\n                        if (recognized.isBlank()) recognized = "RAW_OCR:\\\\n" + api.getUTF8Text().orEmpty()'
+)
+settings_text = settings_text.replace(
+    'showOcrReview(hocrToReviewText(recognized))',
+    'showOcrReview(recognized)'
+)
+settings_text = settings_text.replace(
+    'if (recognized.isBlank()) {',
+    'if (recognized.isBlank()) {'
+)
+settings_path.write_text(settings_text, encoding="utf-8")
+print("Hardened HOCR word parsing and added plain-text OCR fallback for diagnosis/review.")
