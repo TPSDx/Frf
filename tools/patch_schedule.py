@@ -227,8 +227,7 @@ old_save = r'''        val subjectText = subjects.joinToString("\n")
 new_save = r'''        val subjectText = subjects.joinToString("\n")
         val roomText = rooms.joinToString("\n")
         if (todayOnly && isSelectedToday()) {
-            val key = Store.dateKey(Calendar.getInstance())
-            Store.saveOverride(this, key, subjectText)
+            val key = Store.dateKey(Calendar.getInstance())            Store.saveOverride(this, key, subjectText)
             Store.saveRoomOverride(this, key, roomText)
         } else {
             Store.saveDay(this, dows[selectedDay], subjectText)
@@ -428,55 +427,186 @@ def add_room_view(match):
         '                    android:layout_height="wrap_content"\n'
         '                    android:layout_marginStart="6dp"\n'
         '                    android:background="@drawable/widget_room_bg"\n'
-        '                    android:gravity="center"\n'
-        '                    android:minWidth="28dp"\n'
-        '                    android:paddingStart="7dp"\n'
-        '                    android:paddingEnd="7dp"\n'
-        '                    android:paddingTop="3dp"\n'
-        '                    android:paddingBottom="3dp"\n'
-        '                    android:singleLine="true"\n'
-        '                    android:textColor="#26DCF5"\n'
-        '                    android:textSize="12sp"\n'
-        '                    android:textStyle="bold" />'
-    )
-    return block + "\n" + room_view
 
-widgetXml, room_count = _re.subn(
-    r'<TextView\s+android:id="@\+id/n([0-8])"[^>]*/>',
-    add_room_view,
-    widgetXml,
-    flags=_re.S
-)
-if room_count != 9:
-    raise SystemExit(f"Expected 9 title views for classroom badges, got {room_count}")
-import re as _re
-widgetXml, row_count = _re.subn(
-    r'(android:id="@\+id/r[0-8]"\s*)',
-    r'\1android:background="@drawable/widget_row_bg"\n                android:paddingStart="7dp"\n                android:paddingEnd="7dp"\n',
-    widgetXml
-)
-if row_count != 9:
-    raise SystemExit(f"Widget row styling expected 9 rows, got {row_count}")
-widgetLayout.write_text(widgetXml, encoding="utf-8")
+# Photo timetable import: on-device ML Kit OCR with editable review before saving.
+import re as _ocr_re
+gradle_files = list(Path("app").glob("build.gradle")) + list(Path("app").glob("build.gradle.kts"))
+if not gradle_files:
+    raise SystemExit("App Gradle file not found; cannot add on-device OCR dependency.")
+gradle_file = gradle_files[0]
+gradle_text = gradle_file.read_text(encoding="utf-8")
+ocr_dependency = 'implementation("com.google.mlkit:text-recognition:16.0.1")'
+if "com.google.mlkit:text-recognition" not in gradle_text:
+    if "dependencies {" in gradle_text:
+        gradle_text = gradle_text.replace("dependencies {", "dependencies {\n    " + ocr_dependency, 1)
+    elif "dependencies{" in gradle_text:
+        gradle_text = gradle_text.replace("dependencies{", "dependencies{\n    " + ocr_dependency, 1)
+    else:
+        raise SystemExit("Could not find app dependencies block for OCR library.")
+    gradle_file.write_text(gradle_text, encoding="utf-8")
 
-drawable_dir = ROOT / "res/drawable"
-drawable_dir.mkdir(parents=True, exist_ok=True)
-(drawable_dir / "widget_room_bg.xml").write_text(
-    '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
-    '    <solid android:color="#2034AFC4" />\n'
-    '    <corners android:radius="7dp" />\n'
-    '    <stroke android:width="1dp" android:color="#6634D7F2" />\n'
-    '</shape>\n',
-    encoding="utf-8"
-)
-(drawable_dir / "widget_row_bg.xml").write_text(
-    '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
-    '    <solid android:color="#14203950" />\n'
-    '    <corners android:radius="8dp" />\n'
-    '    <stroke android:width="1dp" android:color="#3347B8D0" />\n'
-    '</shape>\n',
-    encoding="utf-8"
-)
-print("Applied Glass + Cyan redesign to settings cards, lesson rows, inputs, buttons, and widget rows.")
+replace_required(settings_path,
+'''import android.app.Activity
+import android.content.Intent
+''',
+'''import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+''', "OCR dialog import")
 
+replace_required(settings_path,
+'''import android.widget.Toast
+import java.util.Calendar
+''',
+'''import android.widget.Toast
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.util.Calendar
+''', "ML Kit OCR imports")
 
+replace_required(settings_path,
+'''        lessonsCard.addView(sectionTitle("Уроки", "Название и время начала каждого урока"))
+        lessonList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+''',
+'''        lessonsCard.addView(sectionTitle("Уроки", "Название и время начала каждого урока"))
+        val photoImport = button("▧  Заполнить расписание по фото")
+        val photoImportLp = LinearLayout.LayoutParams(-1, -2)
+        photoImportLp.topMargin = dp(12)
+        lessonsCard.addView(photoImport, photoImportLp)
+        photoImport.setOnClickListener {
+            val picker = Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "image/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+            }
+            startActivityForResult(Intent.createChooser(picker, "Выбери фото расписания"), 721)
+        }
+        lessonList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+''', "photo import button")
+
+# Add OCR callbacks and editable text review; only save after user confirms.
+replace_required(settings_path,
+'''    private fun startToMinutes(value: String): Int? {
+''',
+'''    @Deprecated("Use the photo picker result callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 721 || resultCode != RESULT_OK || data?.data == null) return
+        try {
+            val image = InputImage.fromFilePath(this, data.data!!)
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            recognizer.process(image)
+                .addOnSuccessListener { result ->
+                    if (result.text.isBlank()) {
+                        Toast.makeText(this, "Не удалось прочитать текст. Попробуй фото чётче.", Toast.LENGTH_LONG).show()
+                    } else {
+                        showOcrReview(result.text)
+                    }
+                }
+                .addOnFailureListener {
+                    Toast.makeText(this, "Ошибка распознавания фото", Toast.LENGTH_LONG).show()
+                }
+        } catch (_: Exception) {
+            Toast.makeText(this, "Не удалось открыть это изображение", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showOcrReview(ocrText: String) {
+        val review = EditText(this).apply {
+            setText(ocrText)
+            setTextColor(ink)
+            setHintTextColor(muted)
+            textSize = 15f
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 10
+            maxLines = 18
+            gravity = Gravity.TOP
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(Color.rgb(8, 24, 40), 14, line)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Проверь распознанный текст")
+            .setMessage("Исправь ошибки OCR, если они есть. После подтверждения предметы, времена и кабинеты будут распределены по дням.")
+            .setView(review)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Разобрать и заполнить") { _, _ ->
+                importRecognizedSchedule(review.text.toString())
+            }
+            .show()
+    }
+
+    private fun importRecognizedSchedule(raw: String) {
+        val dayMap = linkedMapOf<Int, MutableList<Triple<String, String, String>>>()
+        val dayNames = mapOf(
+            "понедельник" to Calendar.MONDAY, "пн" to Calendar.MONDAY,
+            "вторник" to Calendar.TUESDAY, "вт" to Calendar.TUESDAY,
+            "среда" to Calendar.WEDNESDAY, "ср" to Calendar.WEDNESDAY,
+            "четверг" to Calendar.THURSDAY, "чт" to Calendar.THURSDAY,
+            "пятница" to Calendar.FRIDAY, "пт" to Calendar.FRIDAY,
+            "суббота" to Calendar.SATURDAY, "сб" to Calendar.SATURDAY,
+            "воскресенье" to Calendar.SUNDAY, "вс" to Calendar.SUNDAY
+        )
+        var activeDay = dows[selectedDay]
+        var hasDayHeaders = false
+        val foundBells = mutableListOf<String>()
+        val timePattern = Regex("(\\d{1,2}[:. ]\\d{2})\\s*[-–—]\\s*(\\d{1,2}[:. ]\\d{2})")
+        val singleTimePattern = Regex("\\b\\d{1,2}[:.]\\d{2}\\b")
+        raw.lines().forEach { original ->
+            var line = original.trim().replace('|', ' ')
+            if (line.isBlank()) return@forEach
+            val lower = line.lowercase()
+            val detectedDay = dayNames.entries.firstOrNull { (name, _) ->
+                Regex("(^|[^а-я])" + Regex.escape(name) + "([^а-я]|$)").containsMatchIn(lower)
+            }
+            if (detectedDay != null) {
+                activeDay = detectedDay.value
+                hasDayHeaders = true
+                line = Regex("(?i)" + Regex.escape(detectedDay.key)).replace(line, " ").trim()
+                if (line.isBlank()) return@forEach
+            }
+            val pair = timePattern.find(line)
+            if (pair != null) {
+                val normalized = pair.value.replace(' ', ':')
+                foundBells.add(normalized)
+                line = line.replace(pair.value, " ").trim()
+            } else {
+                val single = singleTimePattern.find(line)
+                if (single != null) {
+                    foundBells.add(single.value.replace(' ', ':'))
+                    line = line.replace(single.value, " ").trim()
+                }
+            }
+            line = line.replace(Regex("(?i)^(урок\\s*)?\\d{1,2}[.)]?\\s*"), "")
+            line = line.replace(Regex("(?i)(каб\\.?|кабинет)\\s*"), " ")
+            line = line.replace(Regex("[,;:|]+"), " ").replace(Regex("\\s+"), " ").trim()
+            if (line.isBlank() || line.length < 2) return@forEach
+            if (Regex("(?i)^(расписание|предмет|уроки|звонки|понедельник|вторник|среда|четверг|пятница|суббота|воскресенье)$").matches(line)) return@forEach
+            val roomMatch = Regex("(?:^|\\s)(\\d{1,3})$").find(line)
+            val room = roomMatch?.groupValues?.get(1) ?: ""
+            val subject = if (roomMatch != null) line.substring(0, roomMatch.range.first).trim() else line
+            if (subject.isNotBlank()) dayMap.getOrPut(activeDay) { mutableListOf() }.add(Triple(subject, "", room))
+        }
+        if (dayMap.isEmpty()) {
+            Toast.makeText(this, "Не получилось выделить предметы. Исправь текст и попробуй снова.", Toast.LENGTH_LONG).show()
+            return
+        }
+        dayMap.forEach { (dow, lessons) ->
+            Store.saveDay(this, dow, lessons.joinToString("\\n") { it.first })
+            Store.saveRooms(this, dow, lessons.joinToString("\\n") { it.third })
+        }
+        if (foundBells.isNotEmpty()) Store.saveBells(this, foundBells.distinct().joinToString("\\n"))
+        selectedDay = dows.indexOf(activeDay).coerceAtLeast(0)
+        todayOnly = false
+        refreshTabs()
+        loadDay()
+        bellEditor.setText(Store.bellsText(this))
+        WidgetUpdater.updateAll(this)
+        Toast.makeText(this, "Расписание импортировано. Проверь дни, предметы и кабинеты.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun startToMinutes(value: String): Int? {
+''', "OCR import functions")
+
+print("Added photo import with on-device ML Kit OCR, editable recognition review, and schedule parsing.")
