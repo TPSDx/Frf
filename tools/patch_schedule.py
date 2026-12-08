@@ -933,3 +933,78 @@ settings_text = settings_text.replace(
 )
 settings_path.write_text(settings_text, encoding="utf-8")
 print("Hardened HOCR word parsing and added plain-text OCR fallback for diagnosis/review.")
+
+
+# Final table-aware pass: class header is the centre of a multi-column block.
+settings_text = settings_path.read_text(encoding="utf-8")
+hocr_start = "    private fun hocrToReviewText(hocr: String): String {"
+hocr_end = "    private fun showOcrReview(ocrText: String) {"
+start = settings_text.index(hocr_start)
+end = settings_text.index(hocr_end, start)
+new_hocr = r'''    private fun hocrToReviewText(hocr: String): String {
+        data class Word(val text: String, val x1: Int, val y1: Int, val x2: Int, val y2: Int) {
+            val cx: Int get() = (x1 + x2) / 2
+            val cy: Int get() = (y1 + y2) / 2
+        }
+        val spanRegex = Regex("""<span\b([^>]*)>(.*?)</span>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        val words = spanRegex.findAll(hocr).mapNotNull { m ->
+            val attrs = m.groupValues[1]
+            if (!Regex("""\bclass=['"][^'"]*ocrx_word""", RegexOption.IGNORE_CASE).containsMatchIn(attrs)) return@mapNotNull null
+            val bbox = Regex("""\bbbox\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)""").find(attrs) ?: return@mapNotNull null
+            val value = m.groupValues[2].replace(Regex("<[^>]+>"), "")
+                .replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'")
+                .replace("&lt;", "<").replace("&gt;", ">").trim()
+            if (value.isBlank()) null else Word(value,
+                bbox.groupValues[1].toInt(), bbox.groupValues[2].toInt(),
+                bbox.groupValues[3].toInt(), bbox.groupValues[4].toInt())
+        }.toList()
+        if (words.isEmpty()) return ""
+        val top = words.minOf { it.y1 }
+        val headerCandidates = words.filter {
+            it.y1 <= top + 220 && it.text.matches(Regex("(?:[5-9]|1[01])"))
+        }
+        val sixth = headerCandidates.filter { it.text == "6" }.minByOrNull { it.y1 } ?: return ""
+        val otherHeaders = headerCandidates.filter { it !== sixth }
+        val leftBound = otherHeaders.filter { it.cx < sixth.cx }.maxByOrNull { it.cx }
+            ?.let { (it.cx + sixth.cx) / 2 } ?: 0
+        val rightBound = otherHeaders.filter { it.cx > sixth.cx }.minByOrNull { it.cx }
+            ?.let { (it.cx + sixth.cx) / 2 } ?: (words.maxOf { it.x2 } + 2)
+        val tableWords = words.filter { it.cy > sixth.cy && it.cx in leftBound..rightBound }
+            .sortedWith(compareBy<Word> { it.cy }.thenBy { it.cx })
+        if (tableWords.isEmpty()) return ""
+        val heights = tableWords.map { (it.y2 - it.y1).coerceAtLeast(1) }.sorted()
+        val tolerance = (heights[heights.size / 2] * 0.85f).toInt().coerceIn(14, 38)
+        val lines = mutableListOf<MutableList<Word>>()
+        tableWords.forEach { word ->
+            val line = lines.minByOrNull { line ->
+                kotlin.math.abs(line.map { it.cy }.average().toInt() - word.cy)
+            }
+            if (line == null || kotlin.math.abs(line.map { it.cy }.average().toInt() - word.cy) > tolerance) {
+                lines.add(mutableListOf(word))
+            } else line.add(word)
+        }
+        val output = mutableListOf<String>()
+        val width = (rightBound - leftBound).coerceAtLeast(1)
+        lines.sortedBy { it.map { w -> w.cy }.average() }.forEach { line ->
+            val ordered = line.sortedBy { it.cx }
+            val hasBoys = ordered.any { it.text.equals("м", true) }
+            val hasGirls = ordered.any { it.text.equals("д", true) }
+            if (hasGirls && !hasBoys) return@forEach
+            val roomWord = ordered.lastOrNull {
+                it.text.matches(Regex("\\d{1,3}")) && it.cx > leftBound + width * 0.66
+            }
+            val subjectWords = ordered.filter { word ->
+                word !== roomWord && !word.text.equals("м", true) && !word.text.equals("д", true)
+            }
+            val subject = subjectWords.joinToString(" ") { it.text }
+                .replace(Regex("[^А-Яа-яЁёA-Za-z. -]"), " ")
+                .replace(Regex("\\s+"), " ").trim().trim('.', '-', ' ')
+            if (subject.length >= 2) output.add("$subject | \${roomWord?.text.orEmpty()}")
+        }
+        return output.joinToString("\n")
+    }
+
+'''
+settings_text = settings_text.substring(0, start) + new_hocr + settings_text.substring(end)
+settings_path.write_text(settings_text, encoding="utf-8")
+print("Replaced OCR extraction with grade-block bounds, regular lessons plus M rows, and D-row exclusion.")
