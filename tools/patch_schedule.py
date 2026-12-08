@@ -1005,6 +1005,6 @@ new_hocr = r'''    private fun hocrToReviewText(hocr: String): String {
     }
 
 '''
-settings_text = settings_text.substring(0, start) + new_hocr + settings_text.substring(end)
+settings_text = settings_text[:start] + new_hocr + settings_text[end:]
 settings_path.write_text(settings_text, encoding="utf-8")
 print("Replaced OCR extraction with grade-block bounds, regular lessons plus M rows, and D-row exclusion.")
