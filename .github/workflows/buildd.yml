@@ -44,6 +44,12 @@ jobs:
           echo "Verified: classroom patch and raster launcher icon are present."
 
 
+      - name: Add Russian offline OCR data
+        run: |
+          mkdir -p app/src/main/assets/tessdata
+          curl -fsSL "https://github.com/tesseract-ocr/tessdata_fast/raw/main/rus.traineddata" -o app/src/main/assets/tessdata/rus.traineddata
+          test -s app/src/main/assets/tessdata/rus.traineddata
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
