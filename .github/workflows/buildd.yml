@@ -36,6 +36,9 @@ jobs:
           ls -la
           test -f tools/app_icon.jpg
           python3 tools/patch_schedule.py
+          mkdir -p app/src/main/assets/tessdata
+          curl -fsSL "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/rus.traineddata" -o app/src/main/assets/tessdata/rus.traineddata
+          test -s app/src/main/assets/tessdata/rus.traineddata
           test -f app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg
           grep -q 'android:icon="@mipmap/ic_launcher"' app/src/main/AndroidManifest.xml
           echo "Verified: classroom patch and raster launcher icon are present."
