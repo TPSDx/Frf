@@ -106,3 +106,119 @@ if marker in s:
 widget.write_text(s)
 
 print("Patched Russian OCR, Kotlin syntax, widget source boundary, and loading layout.")
+
+# Rebuild the widget source from a clean Kotlin file. The generated archive may
+# contain trailing Markdown/section delimiters that survive simple truncation.
+widget.write_text("""package com.example.schedule.widget
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.provideContent
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.width
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import com.example.schedule.MainActivity
+import com.example.schedule.data.ScheduleDatabase
+import com.example.schedule.model.SchoolDay
+import com.example.schedule.model.computeLessonStatus
+import java.time.LocalDate
+import java.time.LocalTime
+
+class ScheduleWidget : GlanceAppWidget() {
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val today = SchoolDay.fromDayOfWeek(LocalDate.now().dayOfWeek)
+        val lessons = if (today != null) {
+            ScheduleDatabase.getInstance(context).lessonDao()
+                .getLessonsForDayOnce(today.dayOfWeek.value).map { it.toDomain() }
+        } else emptyList()
+        val status = computeLessonStatus(lessons, LocalTime.now())
+        provideContent {
+            WidgetContent(
+                dayLabel = today?.shortTitle ?: "Выходной",
+                headline = status.statusHeadline,
+                currentSubject = status.currentLesson?.subject,
+                currentRoom = status.currentLesson?.room,
+                endTime = status.currentLesson?.endTime,
+                nextSubject = status.nextLesson?.subject,
+                nextStart = status.nextLesson?.startTime,
+                finished = status.allClassesFinished
+            )
+        }
+    }
+}
+
+@Composable
+private fun WidgetContent(
+    dayLabel: String,
+    headline: String,
+    currentSubject: String?,
+    currentRoom: String?,
+    endTime: String?,
+    nextSubject: String?,
+    nextStart: String?,
+    finished: Boolean
+) {
+    val bgColor = ColorProvider(Color(0xE60B121D))
+    val cyan = ColorProvider(Color(0xFF22D3EE))
+    val white = ColorProvider(Color(0xFFF8FAFC))
+    val muted = ColorProvider(Color(0xFF94A3B8))
+    Column(
+        modifier = GlanceModifier.fillMaxSize().background(bgColor)
+            .clickable(actionStartActivity<MainActivity>()).padding(14.dp),
+        verticalAlignment = Alignment.Vertical.Top
+    ) {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Vertical.CenterVertically
+        ) {
+            Text(text = headline.uppercase(),
+                style = TextStyle(color = cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold))
+            Spacer(modifier = GlanceModifier.width(8.dp))
+            Text(text = "• $dayLabel", style = TextStyle(color = muted, fontSize = 11.sp))
+        }
+        Spacer(modifier = GlanceModifier.height(6.dp))
+        if (currentSubject != null) {
+            Text(text = currentSubject,
+                style = TextStyle(color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1)
+            Spacer(modifier = GlanceModifier.height(4.dp))
+            Text(text = "Каб. ${currentRoom ?: "—"}  •  До ${endTime ?: "—"}",
+                style = TextStyle(color = cyan, fontSize = 13.sp, fontWeight = FontWeight.Medium))
+        } else {
+            Text(text = if (finished) "Уроки завершены" else "Перемена / ожидание",
+                style = TextStyle(color = white, fontSize = 16.sp, fontWeight = FontWeight.Bold))
+        }
+        Spacer(modifier = GlanceModifier.height(8.dp))
+        Text(
+            text = if (nextSubject != null) "Далее: $nextSubject (${nextStart ?: ""})"
+                else "Следующих уроков нет",
+            style = TextStyle(color = muted, fontSize = 12.sp),
+            maxLines = 1
+        )
+    }
+}
+
+class ScheduleWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = ScheduleWidget()
+}
+""")
