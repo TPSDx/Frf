@@ -39,6 +39,23 @@ jobs:
           test -f tools/app_icon.jpg
           python3 tools/patch_schedule.py
           python3 tools/fix_ocr.py
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = [p for p in (Path("app/build.gradle"), Path("app/build.gradle.kts")) if p.is_file()]
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected one app Gradle file, found: {candidates}")
+          p = candidates[0]
+          s = p.read_text()
+          dep = 'androidx.core:core:1.13.1'
+          if dep not in s:
+              marker = "dependencies {"
+              if marker not in s:
+                  raise SystemExit(f"No dependencies block in {p}")
+              s = s.replace(marker, marker + '\\n    implementation("' + dep + '")', 1)
+              p.write_text(s)
+          print("AndroidX Core dependency present in", p)
+          print("\\n".join(line for line in p.read_text().splitlines() if "androidx.core:core" in line))
+          PY
           mkdir -p app/src/main/assets/tessdata
           curl -fsSL "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/rus.traineddata" -o app/src/main/assets/tessdata/rus.traineddata
           test -s app/src/main/assets/tessdata/rus.traineddata
