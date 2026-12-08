@@ -678,80 +678,63 @@ replace_required(settings_path,
 print("Added photo import using offline Tesseract OCR for Russian text.")
 
 
-// Replace the initial row-by-row OCR parser with a class-6-aware table parser.
-// OCR output for school tables may place class labels and the room number on
-// separate lines, so preserve the current class section and choose the M group.
+# Class-aware OCR parser: keep only class 6 and the boys' "м" subgroup.
 import re as final_re
-parser_start = '''    private fun importRecognizedSchedule(raw: String) {
-'''
-parser_end = '''    private fun startToMinutes(value: String): Int? {
-'''
+settings_text = settings_path.read_text(encoding="utf-8")
+parser_start = "    private fun importRecognizedSchedule(raw: String) {"
+parser_end = "    private fun startToMinutes(value: String): Int? {"
+start = settings_text.index(parser_start)
+end = settings_text.index(parser_end, start)
 new_parser = r'''    private fun importRecognizedSchedule(raw: String) {
-        data class Entry(val subject: String, val group: String, val room: String)
-        val rows = mutableListOf<Entry>()
-        var inSixthGrade = false
-        var sawClassMarker = false
-        val classLine = Regex("^\\s*(?:6|6\\s*(?:класс|кл\\.?))\\s*$", RegexOption.IGNORE_CASE)
-        val otherClassLine = Regex("^\\s*(?:[5-9]|1[0-1])\\s*(?:класс|кл\\.?|$)\\s*$", RegexOption.IGNORE_CASE)
-        val groupMarker = Regex("(?i)(?:^|\\s)(м|д)(?:\\s|$)")
-        val roomMarker = Regex("(?i)(?:каб\\.?|кабинет)?\\s*(\\d{1,3})\\s*$")
-        val dayMarker = Regex("(?i)^(пн|вт|ср|чт|пт|сб|вс|понедельник|вторник|среда|четверг|пятница|суббота|воскресенье)\\b")
-        raw.lines().forEach { original ->
-            var line = original.trim().replace('|', ' ').replace('—', '-')
+        data class Lesson(val subject: String, val room: String)
+        val lessons = mutableListOf<Lesson>()
+        var inSixth = false
+        var sawClass = false
+        val classSix = Regex("^\\s*6(?:\\s*(?:класс|кл\\.?))?\\s*$", RegexOption.IGNORE_CASE)
+        val anyClass = Regex("^\\s*(?:[5-9]|1[0-1])\\s*(?:класс|кл\\.?|$)\\s*$", RegexOption.IGNORE_CASE)
+        val group = Regex("(?i)(?:^|\\s)(м|д)(?:\\s|$)")
+        val roomAtEnd = Regex("(?:каб\\.?|кабинет)?\\s*(\\d{1,3})\\s*$", RegexOption.IGNORE_CASE)
+        raw.lines().forEach { rawLine ->
+            var line = rawLine.trim().replace('|', ' ')
             if (line.isBlank()) return@forEach
-            if (classLine.matches(line)) {
-                inSixthGrade = true
-                sawClassMarker = true
+            if (classSix.matches(line)) {
+                inSixth = true
+                sawClass = true
                 return@forEach
             }
-            if (otherClassLine.matches(line) || Regex("^\\s*(?:[5-9]|1[0-1])\\s*$").matches(line)) {
-                if (line.trim() != "6") inSixthGrade = false
+            if (anyClass.matches(line)) {
+                if (!classSix.matches(line)) inSixth = false
                 return@forEach
             }
-            if (sawClassMarker && !inSixthGrade) return@forEach
-            // Day names and lesson time/bell rows are not subjects.
-            if (dayMarker.containsMatchIn(line) || Regex("\\d{1,2}[:.]\\d{2}").containsMatchIn(line)) return@forEach
-            val group = groupMarker.find(line)?.groupValues?.get(1)?.lowercase().orEmpty()
-            if (group.isEmpty()) return@forEach
-            line = groupMarker.replace(line, " ").trim()
-            val roomMatch = roomMarker.find(line)
+            if (sawClass && !inSixth) return@forEach
+            if (Regex("(?i)^(пн|вт|ср|чт|пт|сб|вс|понедельник|вторник|среда|четверг|пятница|суббота|воскресенье)").containsMatchIn(line)) return@forEach
+            if (Regex("\\d{1,2}[:.]\\d{2}").containsMatchIn(line)) return@forEach
+            val subgroup = group.find(line)?.groupValues?.get(1)?.lowercase().orEmpty()
+            if (subgroup != "м") return@forEach
+            line = group.replace(line, " ").trim()
+            val roomMatch = roomAtEnd.find(line)
             val room = roomMatch?.groupValues?.get(1).orEmpty()
             if (roomMatch != null) line = line.removeRange(roomMatch.range).trim()
             line = line.replace(Regex("[^А-Яа-яЁёA-Za-z. -]"), " ")
                 .replace(Regex("\\s+"), " ").trim().trim('.', '-', ' ')
-            if (line.length < 2) return@forEach
-            rows.add(Entry(line, group, room))
+            if (line.length >= 2) lessons.add(Lesson(line, room))
         }
-        if (rows.isEmpty()) {
-            Toast.makeText(this, "Не нашёл строки 6 класса с пометкой «м». Проверь фото.", Toast.LENGTH_LONG).show()
-            return
-        }
-        // If a subject has both M and D variants, keep only M; otherwise keep
-        // only explicitly marked M rows, never girls' rows.
-        val selected = rows.filter { it.group == "м" }
-        val grouped = selected.groupBy { it.subject.lowercase().replace(Regex("\\s+"), " ").trim() }
-        val lessons = selected.distinctBy { it.subject.lowercase() + "|" + it.room }
         if (lessons.isEmpty()) {
-            Toast.makeText(this, "В 6 классе не найдено уроков для мальчиков (м).", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Не нашёл уроки с пометкой «м» в строках 6 класса. Проверь фото.", Toast.LENGTH_LONG).show()
             return
         }
-        val subjects = lessons.map { it.subject }
-        val rooms = lessons.map { it.room }
-        Store.saveDay(this, dows[selectedDay], subjects.joinToString("\\n"))
-        Store.saveRooms(this, dows[selectedDay], rooms.joinToString("\\n"))
-        selectedDay = dows.indexOf(dows[selectedDay]).coerceAtLeast(0)
+        val distinctLessons = lessons.distinctBy { it.subject.lowercase() + "|" + it.room }
+        Store.saveDay(this, dows[selectedDay], distinctLessons.joinToString("\\n") { it.subject })
+        Store.saveRooms(this, dows[selectedDay], distinctLessons.joinToString("\\n") { it.room })
         todayOnly = false
         refreshTabs()
         loadDay()
         bellEditor.setText(Store.bellsText(this))
         WidgetUpdater.updateAll(this)
-        Toast.makeText(this, "Импортированы строки 6 класса с пометкой «м». Проверь предметы и кабинеты.", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Импортированы уроки 6 класса для мальчиков (м). Проверь предметы и кабинеты.", Toast.LENGTH_LONG).show()
     }
 
 '''
-if parser_start not in settings_path.read_text(encoding="utf-8") or parser_end not in settings_path.read_text(encoding="utf-8"):
-    raise SystemExit("Cannot locate OCR parser boundaries for class-6 parser patch.")
-settings_text = settings_path.read_text(encoding="utf-8")
-settings_text = final_re.sub(r'    private fun importRecognizedSchedule\(raw: String\) \{.*?(?=    private fun startToMinutes\(value: String\): Int\? \{)', new_parser, settings_text, count=1, flags=final_re.S)
-settings_path.write_text(settings_text, encoding="utf-8")
-print("Replaced OCR parser with class-6-only, boys (м) and matching-room import.")
+settings_text=settings_text[:start]+new_parser+settings_text[end:]
+settings_path.write_text(settings_text,encoding="utf-8")
+print("Updated OCR parser: class 6 only, boys group m, room matched to the subject row.")
