@@ -222,3 +222,15 @@ class ScheduleWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = ScheduleWidget()
 }
 """)
+
+
+# Ensure the OCR import screen has the Material 3 TextButton import.
+ocr_screen = root / "app/src/main/java/com/example/schedule/ui/screens/OcrImportScreen.kt"
+s = ocr_screen.read_text()
+required_import = "import androidx.compose.material3.TextButton"
+if required_import not in s:
+    package_line = re.search(r"^package [^\\n]+\\n", s)
+    if not package_line:
+        raise SystemExit("Could not locate package declaration in OcrImportScreen.kt")
+    s = s[:package_line.end()] + "\\n" + required_import + s[package_line.end():]
+ocr_screen.write_text(s)
