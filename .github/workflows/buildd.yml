@@ -51,10 +51,10 @@ jobs:
               marker = "dependencies {"
               if marker not in s:
                   raise SystemExit(f"No dependencies block in {p}")
-              s = s.replace(marker, marker + '\\n    implementation("' + dep + '")', 1)
+              s = s.replace(marker, marker + '\n    implementation("' + dep + '")', 1)
               p.write_text(s)
           print("AndroidX Core dependency present in", p)
-          print("\\n".join(line for line in p.read_text().splitlines() if "androidx.core:core" in line))
+          print("\n".join(line for line in p.read_text().splitlines() if "androidx.core:core" in line))
           PY
           mkdir -p app/src/main/assets/tessdata
           curl -fsSL "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/rus.traineddata" -o app/src/main/assets/tessdata/rus.traineddata
