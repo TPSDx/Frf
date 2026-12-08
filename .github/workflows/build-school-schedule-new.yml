@@ -1,0 +1,54 @@
+name: Build SchoolScheduleNew APK
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check project archive
+        run: test -f SchoolScheduleNew_project.zip
+
+      - name: Extract project
+        run: |
+          mkdir -p project
+          unzip -q SchoolScheduleNew_project.zip -d project
+
+      - name: Patch project for Russian OCR
+        run: |
+          python3 scripts/patch-school-schedule.py
+          mkdir -p project/app/src/main/assets/tessdata
+          curl -L --fail --retry 3 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/rus.traineddata" -o project/app/src/main/assets/tessdata/rus.traineddata
+          test -s project/app/src/main/assets/tessdata/rus.traineddata
+
+      - name: Inspect OCR dependency and imports
+        run: |
+          echo "=== Gradle dependencies ==="
+          grep -RniE 'tess-two|mlkit|text-recognition' project --include='*.gradle' --include='*.gradle.kts' || true
+          echo "=== OCR Kotlin references ==="
+          grep -RniE 'CyrillicText|TextRecognition|TextRecognizerOptions|com.google.mlkit' project --include='*.kt' || true
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        working-directory: project
+        run: gradle assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SchoolScheduleNew-debug-apk
+          path: project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
