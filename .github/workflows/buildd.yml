@@ -23,6 +23,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          cp tools/patch_schedule.py /tmp/patch_schedule.py
 
           awk '
             /base64 -d/ {inside=1; next}
@@ -32,6 +33,7 @@ jobs:
               print
             }
           ' /tmp/source.yml | base64 -d | tar -xz --strip-components=1
+          cp /tmp/patch_schedule.py tools/patch_schedule.py
 
           ls -la
           test -f tools/app_icon.jpg
