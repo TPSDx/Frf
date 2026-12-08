@@ -41,6 +41,29 @@ jobs:
           python3 tools/fix_ocr.py
           python3 - <<'PY'
           from pathlib import Path
+          settings = Path("app/src/main/java/com/example/schoolwidget/SettingsActivity.kt")
+          source = settings.read_text()
+          required = {
+              "camera import": "MediaStore.ACTION_IMAGE_CAPTURE",
+              "gallery import": "ACTION_GET_CONTENT",
+              "camera result": "requestCode == 722",
+              "gallery result": "requestCode == 721",
+              "hOCR engine": "api.getHOCRText(0)",
+              "coordinate parser": "hocrToReviewText(hocr)",
+              "review screen": "showOcrReview(recognized)",
+              "class-six parser": "private fun hocrToReviewText",
+              "import parser": "private fun importRecognizedSchedule",
+          }
+          missing = [name for name, token in required.items() if token not in source]
+          if missing:
+              raise SystemExit("OCR source validation failed; missing: " + ", ".join(missing))
+          audit = Path("app_source_audit.txt")
+          audit.write_text("===== FINAL PATCHED SettingsActivity.kt =====\n" + source, encoding="utf-8")
+          print("Validated final patched OCR/camera source:", ", ".join(required))
+          print("Wrote post-patch source audit:", audit)
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
           candidates = [p for p in (Path("app/build.gradle"), Path("app/build.gradle.kts")) if p.is_file()]
           if len(candidates) != 1:
               raise SystemExit(f"Expected one app Gradle file, found: {candidates}")
