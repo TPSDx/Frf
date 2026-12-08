@@ -695,8 +695,19 @@ new_parser = r'''    private fun importRecognizedSchedule(raw: String) {
         val group = Regex("(?i)(?:^|\\s)(м|д)(?:\\s|$)")
         val roomAtEnd = Regex("(?:каб\\.?|кабинет)?\\s*(\\d{1,3})\\s*$", RegexOption.IGNORE_CASE)
         raw.lines().forEach { rawLine ->
-            var line = rawLine.trim().replace('|', ' ')
-            if (line.isBlank()) return@forEach
+            val trimmed = rawLine.trim()
+            if (trimmed.isBlank()) return@forEach
+            // hOCR conversion already selected the sixth-grade column and removed "д" rows.
+            // Its stable review format is "subject | room", so do not demand another "м" marker.
+            if (trimmed.contains("|")) {
+                val parts = trimmed.split("|", limit = 2)
+                val subject = parts[0].trim().replace(Regex("[^А-Яа-яЁёA-Za-z. -]"), " ")
+                    .replace(Regex("\\s+"), " ").trim().trim('.', '-', ' ')
+                val room = parts.getOrNull(1).orEmpty().trim().filter { it.isDigit() }.take(3)
+                if (subject.length >= 2) lessons.add(Lesson(subject, room))
+                return@forEach
+            }
+            var line = trimmed
             if (classSix.matches(line)) {
                 inSixth = true
                 sawClass = true
