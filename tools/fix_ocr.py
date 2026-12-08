@@ -244,3 +244,28 @@ xml_dir.mkdir(parents=True, exist_ok=True)
     encoding="utf-8"
 )
 print("Added full-resolution camera capture with FileProvider; gallery picker remains available.")
+
+
+# FileProvider is part of AndroidX Core; declare its artifact explicitly.
+gradle_candidates = list(Path("app").glob("build.gradle")) + list(Path("app").glob("build.gradle.kts"))
+if not gradle_candidates:
+    raise SystemExit("Cannot find app Gradle file for AndroidX Core dependency")
+gradle_file = gradle_candidates[0]
+gradle_text = gradle_file.read_text(encoding="utf-8")
+if "androidx.core:core" not in gradle_text:
+    if "dependencies {" in gradle_text:
+        gradle_text = gradle_text.replace(
+            "dependencies {",
+            'dependencies {\n    implementation("androidx.core:core:1.13.1")',
+            1
+        )
+    elif "dependencies{" in gradle_text:
+        gradle_text = gradle_text.replace(
+            "dependencies{",
+            'dependencies{\n    implementation("androidx.core:core:1.13.1")',
+            1
+        )
+    else:
+        raise SystemExit("Cannot safely add AndroidX Core: dependencies block not found")
+    gradle_file.write_text(gradle_text, encoding="utf-8")
+print("Verified AndroidX Core dependency for FileProvider.")
