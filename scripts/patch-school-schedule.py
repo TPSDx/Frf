@@ -229,8 +229,9 @@ ocr_screen = root / "app/src/main/java/com/example/schedule/ui/screens/OcrImport
 s = ocr_screen.read_text()
 required_import = "import androidx.compose.material3.TextButton"
 if required_import not in s:
-    package_line = re.search(r"^package [^\\n]+\\n", s)
-    if not package_line:
+    package_start = s.find("package ")
+    package_end = s.find("\\n", package_start)
+    if package_start < 0 or package_end < 0:
         raise SystemExit("Could not locate package declaration in OcrImportScreen.kt")
-    s = s[:package_line.end()] + "\\n" + required_import + s[package_line.end():]
+    s = s[:package_end + 1] + required_import + "\\n" + s[package_end + 1:]
 ocr_screen.write_text(s)
