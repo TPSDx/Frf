@@ -31,17 +31,18 @@ replacement = r'''    private fun hocrToReviewText(hocr: String): String {
         if (words.isEmpty()) return ""
 
         val top = words.minOf { it.y1 }
-        val sixthHeader = words.filter {
-            it.y1 <= top + 420 && (it.text == "6" || it.text.equals("б", true))
-        }.minByOrNull { it.y1 } ?: return ""
-
-        // The supplied photo is already cropped to the sixth-grade block:
-        // use the complete table width below its "6" heading.
-        val left = words.minOf { it.x1 }
-        val right = words.maxOf { it.x2 }
+        val headers = words.filter {
+            it.y1 <= top + 420 && it.text.matches(Regex("(?:[5-9]|1[01])"))
+        }
+        val sixthHeader = headers.filter { it.text == "6" }.minByOrNull { it.y1 } ?: return ""
+        val leftHeader = headers.filter { it.cx < sixthHeader.cx }.maxByOrNull { it.cx }
+        val rightHeader = headers.filter { it.cx > sixthHeader.cx }.minByOrNull { it.cx }
+        val left = leftHeader?.let { (it.cx + sixthHeader.cx) / 2 } ?: words.minOf { it.x1 }
+        val right = rightHeader?.let { (it.cx + sixthHeader.cx) / 2 } ?: words.maxOf { it.x2 }
         val width = (right - left).coerceAtLeast(1)
+        // Keep only the sixth-grade column; the room/group cell is near its right edge.
         val roomColumnStart = left + (width * 0.77f).toInt()
-        val tableWords = words.filter { it.cy > sixthHeader.cy }
+        val tableWords = words.filter { it.cy > sixthHeader.cy && it.cx in left..right }
             .sortedWith(compareBy<Word> { it.cy }.thenBy { it.cx })
         if (tableWords.isEmpty()) return ""
 
