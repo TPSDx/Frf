@@ -38,13 +38,13 @@ jobs:
           ls -la
           test -f tools/app_icon.jpg
           python3 tools/patch_schedule.py
+          python3 tools/fix_ocr.py
           mkdir -p app/src/main/assets/tessdata
           curl -fsSL "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/rus.traineddata" -o app/src/main/assets/tessdata/rus.traineddata
           test -s app/src/main/assets/tessdata/rus.traineddata
           test -f app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg
           grep -q 'android:icon="@mipmap/ic_launcher"' app/src/main/AndroidManifest.xml
-          echo "Verified: classroom patch and raster launcher icon are present."
-
+          echo "Verified: classroom patch, table-aware OCR correction, and raster launcher icon are present."
 
       - name: Add Russian offline OCR data
         run: |
@@ -79,9 +79,7 @@ jobs:
           path: app_source_audit.txt
 
 # Trigger fresh build after class-6 OCR parser correction.
-
 # Rebuild with hardened HOCR parser and raw OCR fallback.
-
 # Rebuild with class-6 table-aware OCR correction.
-
 # Rebuild after correcting Python patch-script slicing.
+# Run the final table-aware OCR patch after unpacking the original project.
