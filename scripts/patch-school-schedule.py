@@ -37,7 +37,7 @@ replacement = """    suspend fun recognizeBitmap(context: Context, bitmap: Bitma
                     return@withContext OcrResult.Error("Не удалось загрузить модель русского распознавания.")
                 }
                 tess.setImage(bitmap)
-                val fullText = tess.utF8Text?.trim().orEmpty()
+                val fullText = tess.getUTF8Text()?.trim().orEmpty()
                 if (fullText.isBlank()) {
                     return@withContext OcrResult.Error("Текст на фото не найден. Попробуйте сделать снимок чётче при хорошем освещении.")
                 }
