@@ -738,3 +738,110 @@ new_parser = r'''    private fun importRecognizedSchedule(raw: String) {
 settings_text=settings_text[:start]+new_parser+settings_text[end:]
 settings_path.write_text(settings_text,encoding="utf-8")
 print("Updated OCR parser: class 6 only, boys group m, room matched to the subject row.")
+
+
+# Geometry-aware timetable OCR: keep word coordinates instead of flattening the
+# photograph into plain text. The 6 header defines the class column; "м" rows
+# are selected and room numbers are read from the same horizontal line.
+settings_text = settings_path.read_text(encoding="utf-8")
+settings_text = settings_text.replace(
+    'recognized = api.getUTF8Text().orEmpty()',
+    'recognized = api.getHOCRText(0).orEmpty()'
+)
+settings_text = settings_text.replace(
+    'showOcrReview(recognized)',
+    'showOcrReview(hocrToReviewText(recognized))'
+)
+anchor = '    private fun showOcrReview(ocrText: String) {'
+if anchor not in settings_text:
+    raise SystemExit("Cannot find OCR review function for geometry-aware parser.")
+hocr_helper = r'''    private fun hocrToReviewText(hocr: String): String {
+        data class Word(val text: String, val x1: Int, val y1: Int, val x2: Int, val y2: Int) {
+            val cx: Int get() = (x1 + x2) / 2
+            val cy: Int get() = (y1 + y2) / 2
+        }
+        val wordRegex = Regex(
+            """<span[^>]*class=['"][^'"]*ocrx_word[^'"]*['"][^>]*title=['"][^'"]*bbox\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)[^'"]*['"][^>]*>(.*?)</span>""",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+        val words = wordRegex.findAll(hocr).mapNotNull { m ->
+            val t = m.groupValues[5].replace(Regex("<[^>]+>"), "")
+                .replace("&amp;", "&").replace("&quot;", "\"")
+                .replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").trim()
+            if (t.isBlank()) null else Word(
+                t, m.groupValues[1].toInt(), m.groupValues[2].toInt(),
+                m.groupValues[3].toInt(), m.groupValues[4].toInt()
+            )
+        }.toList()
+        if (words.isEmpty()) return ""
+        val top = words.minOf { it.y1 }
+        val headerCandidates = words.filter {
+            it.y1 <= top + 220 && it.text.matches(Regex("(?:[5-9]|1[01])"))
+        }
+        val sixthHeader = headerCandidates.minByOrNull {
+            if (it.text == "6") it.y1 else Int.MAX_VALUE
+        }?.takeIf { it.text == "6" } ?: return ""
+        val neighboringHeaders = headerCandidates.filter { it !== sixthHeader && it.text != "6" }
+        val leftHeader = neighboringHeaders.filter { it.cx < sixthHeader.cx }.maxByOrNull { it.cx }
+        val rightHeader = neighboringHeaders.filter { it.cx > sixthHeader.cx }.minByOrNull { it.cx }
+        val leftBound = leftHeader?.let { (it.cx + sixthHeader.cx) / 2 } ?: Int.MIN_VALUE
+        val rightBound = rightHeader?.let { (it.cx + sixthHeader.cx) / 2 } ?: Int.MAX_VALUE
+        val columnWords = words.filter { it.cy > sixthHeader.cy && it.cx in leftBound..rightBound }
+            .sortedWith(compareBy<Word> { it.cy }.thenBy { it.cx })
+        val lines = mutableListOf<MutableList<Word>>()
+        columnWords.forEach { word ->
+            val line = lines.lastOrNull()
+            if (line == null || kotlin.math.abs(line.map { it.cy }.average().toInt() - word.cy) > 24) {
+                lines.add(mutableListOf(word))
+            } else line.add(word)
+        }
+        val output = mutableListOf<String>()
+        lines.forEach { line ->
+            val ordered = line.sortedBy { it.cx }
+            val text = ordered.joinToString(" ") { it.text }
+            if (!Regex("(?i)(^|\\W)м($|\\W)").containsMatchIn(text)) return@forEach
+            val groupWord = ordered.firstOrNull { it.text.equals("м", true) } ?: return@forEach
+            val room = ordered.firstOrNull {
+                it.cx > groupWord.cx && it.text.matches(Regex("\\d{1,3}"))
+            }?.text.orEmpty()
+            val subject = ordered.filter {
+                it !== groupWord && !(it.cx > groupWord.cx && it.text.matches(Regex("\\d{1,3}")))
+            }.joinToString(" ") { it.text }
+                .replace(Regex("[^А-Яа-яЁёA-Za-z. -]"), " ")
+                .replace(Regex("\\s+"), " ").trim().trim('.', '-', ' ')
+            if (subject.length >= 2) output.add("$subject | $room")
+        }
+        return output.joinToString("\n")
+    }
+
+'''
+settings_text = settings_text.replace(anchor, hocr_helper + anchor, 1)
+# Replace import logic with a parser for the review rows "subject | room".
+start = settings_text.index('    private fun importRecognizedSchedule(raw: String) {')
+end = settings_text.index('    private fun startToMinutes(value: String): Int? {', start)
+parser = r'''    private fun importRecognizedSchedule(raw: String) {
+        val entries = raw.lines().mapNotNull { line ->
+            val parts = line.split("|", limit = 2)
+            val subject = parts.firstOrNull()?.trim().orEmpty()
+            val room = parts.getOrNull(1)?.trim().orEmpty()
+            if (subject.length < 2) null else subject to room
+        }
+        if (entries.isEmpty()) {
+            Toast.makeText(this, "Не удалось выделить уроки 6 класса с пометкой «м». Проверь фото.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val unique = entries.distinctBy { it.first.lowercase() + "|" + it.second }
+        Store.saveDay(this, dows[selectedDay], unique.joinToString("\n") { it.first })
+        Store.saveRooms(this, dows[selectedDay], unique.joinToString("\n") { it.second })
+        todayOnly = false
+        refreshTabs()
+        loadDay()
+        bellEditor.setText(Store.bellsText(this))
+        WidgetUpdater.updateAll(this)
+        Toast.makeText(this, "Найдены уроки 6 класса для мальчиков (м). Проверь предметы и кабинеты.", Toast.LENGTH_LONG).show()
+    }
+
+'''
+settings_text = settings_text[:start] + parser + settings_text[end:]
+settings_path.write_text(settings_text, encoding="utf-8")
+print("Installed coordinate-based hOCR extraction: class 6 column, boys rows, same-line classroom numbers.")
