@@ -21,6 +21,13 @@ jobs:
           mkdir -p project
           unzip -q SchoolScheduleNew_project.zip -d project
 
+      - name: Patch project for Russian OCR
+        run: |
+          python3 scripts/patch-school-schedule.py
+          mkdir -p project/app/src/main/assets/tessdata
+          curl -L --fail --retry 3 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/rus.traineddata" -o project/app/src/main/assets/tessdata/rus.traineddata
+          test -s project/app/src/main/assets/tessdata/rus.traineddata
+
       - name: Inspect OCR dependency and imports
         run: |
           echo "=== Gradle dependencies ==="
