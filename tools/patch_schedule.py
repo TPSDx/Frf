@@ -494,7 +494,7 @@ if "com.rmtheis:tess-two" not in gradle_text:
     elif "dependencies{" in gradle_text:
         gradle_text = gradle_text.replace("dependencies{", 'dependencies{\n    implementation("com.rmtheis:tess-two:9.1.0")', 1)
     else:
-        raise SystemExit("Could not find app dependencies block.")
+        gradle_text += '\\n\\ndependencies {\\n    implementation("com.rmtheis:tess-two:9.1.0")\\n}\\n'
     gradle_file.write_text(gradle_text, encoding="utf-8")
 
 replace_required(settings_path,
