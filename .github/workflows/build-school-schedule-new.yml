@@ -6,8 +6,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout project branch
         uses: actions/checkout@v4
+        with:
+          ref: school-schedule-new
 
       - name: Check project archive
         run: test -f SchoolScheduleNew_project.zip
