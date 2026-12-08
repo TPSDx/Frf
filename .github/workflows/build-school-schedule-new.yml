@@ -31,7 +31,7 @@ jobs:
       - name: Inspect OCR dependency and imports
         run: |
           echo "=== Gradle dependencies ==="
-          grep -RniE 'mlkit|text-recognition' project --include='*.gradle' --include='*.gradle.kts'
+          grep -RniE 'tess-two|mlkit|text-recognition' project --include='*.gradle' --include='*.gradle.kts' || true
           echo "=== OCR Kotlin references ==="
           grep -RniE 'CyrillicText|TextRecognition|TextRecognizerOptions|com.google.mlkit' project --include='*.kt' || true
 
