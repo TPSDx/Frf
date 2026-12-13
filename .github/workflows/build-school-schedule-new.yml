@@ -1,5 +1,5 @@
 name: Build SchoolScheduleNew APK
-# Rebuild with corrected winter reference widget generator
+# Rebuild with Scriptable-inspired winter card artwork v2
 on:
   push:
     branches: [main]
