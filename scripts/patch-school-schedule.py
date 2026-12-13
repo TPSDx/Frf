@@ -267,7 +267,6 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.example.schedule.MainActivity
 import com.example.schedule.data.ScheduleDatabase
-import com.example.schedule.model.LessonItem
 import com.example.schedule.model.SchoolDay
 import com.example.schedule.model.computeLessonStatus
 import java.time.LocalDate
@@ -288,12 +287,11 @@ class ScheduleWidget : GlanceAppWidget() {
             ScheduleDatabase.getInstance(context).lessonDao()
                 .getLessonsForDayOnce(today.dayOfWeek.value)
                 .map { it.toDomain() }
-                .sortedWith(compareBy<LessonItem>({ it.orderIndex }, { it.startTime }))
         } else emptyList()
         val status = computeLessonStatus(lessons, LocalTime.now())
         val current = status.currentLesson
         val currentIndex = lessons.indexOfFirst { current != null && it.id == current.id }
-        val remaining = status.remainingFormatted ?: "--:--"
+        val remaining = current?.endTime ?: "--:--"
         provideContent {
             WinterScheduleWidgetContent(
                 dayLabel = today?.shortTitle ?: "Выходной",
