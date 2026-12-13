@@ -236,16 +236,26 @@ if required_import not in s:
     s = s[:package_end + 1] + required_import + "\n" + s[package_end + 1:]
 ocr_screen.write_text(s)
 
-# Reference redesign: keep the widget tied to inferred domain types.
-# Build display rows here so the composable does not depend on a guessed LessonItem type.
+# Rebuild the widget from the original Scriptable reference layout.
 widget.write_text("""package com.example.schedule.widget
+
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -253,6 +263,7 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -272,94 +283,135 @@ import com.example.schedule.model.computeLessonStatus
 import java.time.LocalDate
 import java.time.LocalTime
 
-private val Navy = ColorProvider(Color(0xFF10213B))
-private val NavyLight = ColorProvider(Color(0xFF193653))
-private val White = ColorProvider(Color(0xFFF4F7FC))
-private val Muted = ColorProvider(Color(0xFFC0CCDA))
-private val Orange = ColorProvider(Color(0xFFFFB36B))
-private val OrangeSoft = ColorProvider(Color(0x55FFB36B))
-private val Snow = ColorProvider(Color(0xFFB8D7E8))
+private val WWhite = ColorProvider(ComposeColor(0xFFF7F8FC))
+private val WMuted = ColorProvider(ComposeColor(0xFFC7D0DE))
+private val WOrange = ColorProvider(ComposeColor(0xFFFFB36B))
+private val WOrangeBg = ColorProvider(ComposeColor(0xFFFFB36B))
+
+private fun winterCardArt(): Bitmap {
+    val w = 640; val h = 300
+    val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val c = Canvas(b); val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    p.shader = LinearGradient(0f, 0f, 0f, h.toFloat(),
+        intArrayOf(Color.rgb(9, 17, 34), Color.rgb(17, 39, 65), Color.rgb(38, 78, 101)),
+        floatArrayOf(0f, .68f, 1f), Shader.TileMode.CLAMP)
+    c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 42f, 42f, p); p.shader = null
+    p.color = Color.argb(28, 255, 255, 255); p.style = Paint.Style.STROKE; p.strokeWidth = 2f
+    c.drawRoundRect(RectF(2f, 2f, 638f, 298f), 40f, 40f, p); p.style = Paint.Style.FILL
+    p.shader = LinearGradient(0f, 220f, 0f, 300f,
+        intArrayOf(Color.TRANSPARENT, Color.argb(65, 155, 207, 231), Color.argb(115, 211, 235, 246)),
+        null, Shader.TileMode.CLAMP)
+    c.drawRect(0f, 215f, 640f, 300f, p); p.shader = null
+    val snow = Path(); snow.moveTo(0f, 262f)
+    for (x in 0..640 step 5) snow.lineTo(x.toFloat(), 250f + 9f * kotlin.math.abs(kotlin.math.sin(x * .035)).toFloat())
+    snow.lineTo(640f, 300f); snow.lineTo(0f, 300f); snow.close()
+    p.color = Color.argb(155, 193, 224, 240); c.drawPath(snow, p)
+    p.color = Color.argb(50, 193, 226, 242)
+    for (x in 0..640 step 14) {
+        val ht = 12f + 14f * kotlin.math.abs(kotlin.math.sin(x * .08)).toFloat()
+        val t = Path(); t.moveTo(x.toFloat(), 255f - ht); t.lineTo(x + 9f, 261f); t.lineTo(x - 9f, 261f); t.close()
+        c.drawPath(t, p)
+    }
+    fun stroke(col: Int, sw: Float, vararg pts: Float) {
+        p.color = col; p.style = Paint.Style.STROKE; p.strokeWidth = sw; p.strokeCap = Paint.Cap.ROUND
+        for (i in 0 until pts.size - 2 step 2) c.drawLine(pts[i], pts[i+1], pts[i+2], pts[i+3], p)
+        p.style = Paint.Style.FILL
+    }
+    // Gingerbread, igloo, snowman, evergreen and campfire along the snow bank.
+    p.color = Color.rgb(197, 137, 88); c.drawCircle(83f, 246f, 8f, p)
+    stroke(Color.rgb(255, 225, 184), 4f, 83f, 255f, 83f, 279f, 70f, 269f, 83f, 265f, 96f, 269f, 77f, 280f, 89f, 280f)
+    p.color = Color.rgb(117, 166, 197); c.drawArc(RectF(270f, 239f, 340f, 301f), 180f, 180f, true, p)
+    stroke(Color.rgb(226, 241, 249), 3f, 270f, 270f, 340f, 270f, 293f, 270f, 293f, 291f)
+    p.color = Color.rgb(222, 238, 248); c.drawCircle(382f, 273f, 15f, p); c.drawCircle(382f, 250f, 10f, p)
+    stroke(Color.rgb(30, 48, 69), 3f, 375f, 247f, 389f, 247f)
+    p.color = Color.rgb(54, 117, 101)
+    val tree = Path(); tree.moveTo(555f, 226f); tree.lineTo(538f, 259f); tree.lineTo(547f, 257f)
+    tree.lineTo(531f, 280f); tree.lineTo(579f, 280f); tree.lineTo(563f, 257f); tree.lineTo(572f, 259f); tree.close()
+    c.drawPath(tree, p); stroke(Color.rgb(224, 242, 222), 3f, 555f, 226f, 555f, 285f)
+    p.color = Color.rgb(255, 135, 77)
+    val fire = Path(); fire.moveTo(600f, 282f); fire.cubicTo(580f, 265f, 608f, 256f, 604f, 244f)
+    fire.cubicTo(628f, 264f, 626f, 275f, 614f, 282f); fire.close(); c.drawPath(fire, p)
+    p.color = Color.rgb(255, 232, 173); c.drawOval(RectF(604f, 270f, 614f, 282f), p)
+    return b
+}
+
+private fun timerRingArt(): Bitmap {
+    val b = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888)
+    val c = Canvas(b); val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 8f; strokeCap = Paint.Cap.ROUND
+        color = Color.argb(75, 255, 255, 255)
+    }
+    c.drawArc(RectF(10f, 10f, 110f, 110f), 0f, 360f, false, p)
+    p.color = Color.rgb(255, 177, 112); c.drawArc(RectF(10f, 10f, 110f, 110f), -90f, 255f, false, p)
+    return b
+}
 
 class ScheduleWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val today = SchoolDay.fromDayOfWeek(LocalDate.now().dayOfWeek)
-        val lessons = if (today != null) {
-            ScheduleDatabase.getInstance(context).lessonDao()
-                .getLessonsForDayOnce(today.dayOfWeek.value).map { it.toDomain() }
-        } else emptyList()
-        val status = computeLessonStatus(lessons, LocalTime.now())
-        val current = status.currentLesson
-        val rows = lessons.take(7).mapIndexed { index, lesson ->
-            val active = current != null && lesson.subject == current.subject
-            (if (active) "● " else "") + (index + 1) + "  " + lesson.subject + "   " + lesson.room
+        val lessons = if (today != null) ScheduleDatabase.getInstance(context).lessonDao()
+            .getLessonsForDayOnce(today.dayOfWeek.value).map { it.toDomain() } else emptyList()
+        val state = computeLessonStatus(lessons, LocalTime.now())
+        val current = state.currentLesson
+        val next = state.nextLesson
+        val currentIndex = lessons.indexOf(current)
+        val rows = lessons.take(6).mapIndexed { i, lesson ->
+            listOf((i + 1).toString(), lesson.subject, lesson.room ?: "—", (i == currentIndex).toString())
         }
+        val card = ImageProvider(winterCardArt())
+        val ring = ImageProvider(timerRingArt())
         provideContent {
-            WinterScheduleWidgetContent(
-                dayLabel = today?.shortTitle ?: "Выходной",
-                rows = rows,
-                currentSubject = current?.subject,
-                currentRoom = current?.room,
-                endTime = current?.endTime,
-                nextSubject = status.nextLesson?.subject,
-                nextRoom = status.nextLesson?.room,
-                nextStart = status.nextLesson?.startTime
-            )
-        }
-    }
-}
-
-@Composable
-private fun WinterScheduleWidgetContent(
-    dayLabel: String,
-    rows: List<String>,
-    currentSubject: String?,
-    currentRoom: String?,
-    endTime: String?,
-    nextSubject: String?,
-    nextRoom: String?,
-    nextStart: String?
-) {
-    Column(
-        modifier = GlanceModifier.fillMaxSize().background(Navy)
-            .clickable(actionStartActivity<MainActivity>()).padding(12.dp)
-    ) {
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-            Text(text = currentSubject?.uppercase() ?: dayLabel.uppercase(),
-                style = TextStyle(color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold))
-            Spacer(modifier = GlanceModifier.width(6.dp))
-            Text(text = "КАБ. " + (currentRoom ?: "—") + "  ·  ДО " + (endTime ?: "—"),
-                style = TextStyle(color = Muted, fontSize = 10.sp))
-        }
-        Spacer(modifier = GlanceModifier.height(8.dp))
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.Top) {
-            Column(modifier = GlanceModifier.width(138.dp).padding(end = 8.dp)) {
-                Text(text = "СЕЙЧАС", style = TextStyle(color = Muted, fontSize = 10.sp))
-                Text(text = currentSubject ?: "Уроки завершены",
-                    style = TextStyle(color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold), maxLines = 2)
-                Spacer(modifier = GlanceModifier.height(8.dp))
-                Text(text = "ДАЛЕЕ", style = TextStyle(color = Muted, fontSize = 10.sp))
-                Text(text = (nextSubject ?: "Нет уроков") + "  " + (nextRoom ?: ""),
-                    style = TextStyle(color = Orange, fontSize = 12.sp, fontWeight = FontWeight.Bold), maxLines = 2)
-                Text(text = nextStart ?: "", style = TextStyle(color = Muted, fontSize = 11.sp))
-            }
-            Column(modifier = GlanceModifier.width(150.dp).background(NavyLight).padding(7.dp)) {
-                rows.forEach { line ->
-                    Text(text = line,
-                        style = TextStyle(
-                            color = if (line.startsWith("●")) Orange else White,
-                            fontSize = 11.sp,
-                            fontWeight = if (line.startsWith("●")) FontWeight.Bold else FontWeight.Normal
-                        ),
-                        maxLines = 1)
-                    Spacer(modifier = GlanceModifier.height(4.dp))
+            Box(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>())) {
+                Image(provider = card, contentDescription = null, modifier = GlanceModifier.fillMaxSize())
+                Row(modifier = GlanceModifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 38.dp),
+                    verticalAlignment = Alignment.Vertical.CenterVertically) {
+                    Column(modifier = GlanceModifier.width(142.dp)) {
+                        Text(text = if (current != null) "УРОК " + (currentIndex + 1) else "РАСПИСАНИЕ",
+                            modifier = GlanceModifier.background(WOrangeBg).padding(horizontal = 8.dp, vertical = 3.dp),
+                            style = TextStyle(color = ColorProvider(ComposeColor(0xFF172845)), fontSize = 11.sp, fontWeight = FontWeight.Bold))
+                        Spacer(modifier = GlanceModifier.height(5.dp))
+                        Text(text = current?.subject ?: "Уроки завершены",
+                            style = TextStyle(color = WWhite, fontSize = 21.sp, fontWeight = FontWeight.Bold), maxLines = 2)
+                        Text(text = "⌖ Каб. " + (current?.room ?: "—"),
+                            style = TextStyle(color = WMuted, fontSize = 13.sp), maxLines = 1)
+                        Spacer(modifier = GlanceModifier.height(10.dp))
+                        Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+                            Box(modifier = GlanceModifier.width(48.dp).height(48.dp)) {
+                                Image(provider = ring, contentDescription = "Круговой индикатор", modifier = GlanceModifier.fillMaxSize())
+                                Text(text = LocalTime.now().toString().take(5),
+                                    style = TextStyle(color = WWhite, fontSize = 10.sp, fontWeight = FontWeight.Bold))
+                            }
+                            Spacer(modifier = GlanceModifier.width(7.dp))
+                            Column {
+                                Text(text = if (current?.endTime != null) "до " + current.endTime else "Далее · " + (next?.room ?: "—"),
+                                    style = TextStyle(color = WMuted, fontSize = 11.sp))
+                                Text(text = next?.subject ?: "Домой",
+                                    style = TextStyle(color = WWhite, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                            }
+                        }
+                    }
+                    Spacer(modifier = GlanceModifier.width(12.dp))
+                    Column(modifier = GlanceModifier.width(146.dp)) {
+                        Text(text = "ДО " + (current?.endTime ?: "—"),
+                            style = TextStyle(color = WMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold))
+                        Spacer(modifier = GlanceModifier.height(5.dp))
+                        rows.forEach { row ->
+                            val active = row[3] == "true"
+                            Row(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.Vertical.CenterVertically) {
+                                Text(text = row[0], style = TextStyle(color = if (active) WOrange else WWhite,
+                                    fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal))
+                                Spacer(modifier = GlanceModifier.width(7.dp))
+                                Text(text = row[1], style = TextStyle(color = if (active) WOrange else WWhite,
+                                    fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal), maxLines = 1)
+                                Spacer(modifier = GlanceModifier.width(4.dp))
+                                Text(text = row[2], style = TextStyle(color = if (active) WOrange else WMuted,
+                                    fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal))
+                            }
+                        }
+                    }
                 }
             }
-        }
-        Spacer(modifier = GlanceModifier.height(6.dp))
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-            Text(text = "❄  ♧", style = TextStyle(color = Snow, fontSize = 14.sp))
-            Spacer(modifier = GlanceModifier.width(12.dp))
-            Text(text = "☃  ✦  ❄", style = TextStyle(color = Snow, fontSize = 14.sp))
         }
     }
 }
