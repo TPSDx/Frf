@@ -52,7 +52,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
+      - name: Build debug APK with winter reference widget
         working-directory: project
         run: gradle assembleDebug --stacktrace
 
