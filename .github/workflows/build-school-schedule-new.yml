@@ -21,6 +21,14 @@ jobs:
           mkdir -p project
           unzip -q SchoolScheduleNew_project.zip -d project
 
+      - name: Inspect app UI sources for redesign
+        run: |
+          find project/app/src/main/java -type f -name '*.kt' -print
+          for f in $(find project/app/src/main/java -type f -name '*.kt' | grep -E 'MainActivity|Screen|Widget|Theme'); do
+            echo "===== SOURCE: $f ====="
+            sed -n '1,260p' "$f"
+          done
+
       - name: Patch project for Russian OCR
         run: |
           python3 scripts/patch-school-schedule.py
