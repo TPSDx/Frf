@@ -1,4 +1,5 @@
 name: Build SchoolScheduleNew APK
+# Rebuild with corrected winter reference widget generator
 on:
   push:
     branches: [main]
