@@ -236,7 +236,8 @@ if required_import not in s:
     s = s[:package_end + 1] + required_import + "\n" + s[package_end + 1:]
 ocr_screen.write_text(s)
 
-# Reference redesign: compact two-column winter timetable widget.
+# Reference redesign: keep the widget tied to inferred domain types.
+# Build display rows here so the composable does not depend on a guessed LessonItem type.
 widget.write_text("""package com.example.schedule.widget
 import android.content.Context
 import androidx.compose.runtime.Composable
@@ -255,7 +256,6 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.defaultWeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -285,21 +285,21 @@ class ScheduleWidget : GlanceAppWidget() {
         val today = SchoolDay.fromDayOfWeek(LocalDate.now().dayOfWeek)
         val lessons = if (today != null) {
             ScheduleDatabase.getInstance(context).lessonDao()
-                .getLessonsForDayOnce(today.dayOfWeek.value)
-                .map { it.toDomain() }
+                .getLessonsForDayOnce(today.dayOfWeek.value).map { it.toDomain() }
         } else emptyList()
         val status = computeLessonStatus(lessons, LocalTime.now())
         val current = status.currentLesson
-        val currentIndex = lessons.indexOfFirst { current != null && it.id == current.id }
-        val remaining = current?.endTime ?: "--:--"
+        val rows = lessons.take(7).mapIndexed { index, lesson ->
+            val active = current != null && lesson.subject == current.subject
+            (if (active) "● " else "") + (index + 1) + "  " + lesson.subject + "   " + lesson.room
+        }
         provideContent {
             WinterScheduleWidgetContent(
                 dayLabel = today?.shortTitle ?: "Выходной",
-                lessons = lessons,
-                currentIndex = currentIndex,
+                rows = rows,
                 currentSubject = current?.subject,
                 currentRoom = current?.room,
-                remaining = remaining,
+                endTime = current?.endTime,
                 nextSubject = status.nextLesson?.subject,
                 nextRoom = status.nextLesson?.room,
                 nextStart = status.nextLesson?.startTime
@@ -311,11 +311,10 @@ class ScheduleWidget : GlanceAppWidget() {
 @Composable
 private fun WinterScheduleWidgetContent(
     dayLabel: String,
-    lessons: List<LessonItem>,
-    currentIndex: Int,
+    rows: List<String>,
     currentSubject: String?,
     currentRoom: String?,
-    remaining: String,
+    endTime: String?,
     nextSubject: String?,
     nextRoom: String?,
     nextStart: String?
@@ -325,65 +324,42 @@ private fun WinterScheduleWidgetContent(
             .clickable(actionStartActivity<MainActivity>()).padding(12.dp)
     ) {
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-            Text(
-                text = if (currentIndex >= 0) "УРОК " + (currentIndex + 1) else dayLabel.uppercase(),
-                style = TextStyle(color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                modifier = GlanceModifier.background(Orange).padding(horizontal = 10.dp, vertical = 5.dp)
-            )
-            Spacer(modifier = GlanceModifier.defaultWeight())
-            Text(
-                text = if (currentIndex >= 0) "ДО " + (lessons.getOrNull(currentIndex)?.endTime ?: "") else dayLabel,
-                style = TextStyle(color = Muted, fontSize = 11.sp)
-            )
+            Text(text = currentSubject?.uppercase() ?: dayLabel.uppercase(),
+                style = TextStyle(color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold))
+            Spacer(modifier = GlanceModifier.width(6.dp))
+            Text(text = "КАБ. " + (currentRoom ?: "—") + "  ·  ДО " + (endTime ?: "—"),
+                style = TextStyle(color = Muted, fontSize = 10.sp))
         }
         Spacer(modifier = GlanceModifier.height(8.dp))
-        Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.Vertical.Top) {
-            Column(modifier = GlanceModifier.defaultWeight()) {
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.Top) {
+            Column(modifier = GlanceModifier.width(138.dp).padding(end = 8.dp)) {
+                Text(text = "СЕЙЧАС", style = TextStyle(color = Muted, fontSize = 10.sp))
                 Text(text = currentSubject ?: "Уроки завершены",
-                    style = TextStyle(color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold), maxLines = 2)
-                Spacer(modifier = GlanceModifier.height(4.dp))
-                Text(text = "♧ Каб. " + (currentRoom?.ifBlank { "—" } ?: "—"),
-                    style = TextStyle(color = Orange, fontSize = 13.sp))
-                Spacer(modifier = GlanceModifier.height(14.dp))
-                Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
-                    Column(modifier = GlanceModifier.background(NavyLight).padding(9.dp),
-                        horizontalAlignment = Alignment.Horizontal.CenterHorizontally) {
-                        Text(text = remaining, style = TextStyle(color = Orange, fontSize = 15.sp, fontWeight = FontWeight.Bold))
-                    }
-                    Spacer(modifier = GlanceModifier.width(8.dp))
-                    Column {
-                        Text(text = "Далее · " + (nextRoom ?: "—"), style = TextStyle(color = Muted, fontSize = 11.sp))
-                        Text(text = nextSubject ?: "Нет уроков",
-                            style = TextStyle(color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 2)
-                    }
-                }
+                    style = TextStyle(color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold), maxLines = 2)
+                Spacer(modifier = GlanceModifier.height(8.dp))
+                Text(text = "ДАЛЕЕ", style = TextStyle(color = Muted, fontSize = 10.sp))
+                Text(text = (nextSubject ?: "Нет уроков") + "  " + (nextRoom ?: ""),
+                    style = TextStyle(color = Orange, fontSize = 12.sp, fontWeight = FontWeight.Bold), maxLines = 2)
+                Text(text = nextStart ?: "", style = TextStyle(color = Muted, fontSize = 11.sp))
             }
-            Spacer(modifier = GlanceModifier.width(10.dp))
-            Column(modifier = GlanceModifier.defaultWeight()) {
-                lessons.take(7).forEachIndexed { index, lesson ->
-                    val active = index == currentIndex
-                    Row(modifier = GlanceModifier.fillMaxWidth()
-                        .background(if (active) OrangeSoft else Navy)
-                        .padding(horizontal = 5.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.Vertical.CenterVertically) {
-                        Text(text = (index + 1).toString(),
-                            style = TextStyle(color = if (active) Orange else White, fontSize = 12.sp, fontWeight = FontWeight.Bold))
-                        Spacer(modifier = GlanceModifier.width(7.dp))
-                        Text(text = lesson.subject, modifier = GlanceModifier.defaultWeight(),
-                            style = TextStyle(color = if (active) Orange else White, fontSize = 12.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal), maxLines = 1)
-                        Spacer(modifier = GlanceModifier.width(5.dp))
-                        Text(text = lesson.room.ifBlank { "—" },
-                            style = TextStyle(color = if (active) Orange else Muted, fontSize = 11.sp))
-                    }
+            Column(modifier = GlanceModifier.width(150.dp).background(NavyLight).padding(7.dp)) {
+                rows.forEach { line ->
+                    Text(text = line,
+                        style = TextStyle(
+                            color = if (line.startsWith("●")) Orange else White,
+                            fontSize = 11.sp,
+                            fontWeight = if (line.startsWith("●")) FontWeight.Bold else FontWeight.Normal
+                        ),
+                        maxLines = 1)
+                    Spacer(modifier = GlanceModifier.height(4.dp))
                 }
             }
         }
-        Spacer(modifier = GlanceModifier.height(5.dp))
+        Spacer(modifier = GlanceModifier.height(6.dp))
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-            Text(text = "❄  ♟", style = TextStyle(color = Snow, fontSize = 15.sp))
-            Spacer(modifier = GlanceModifier.defaultWeight())
-            Text(text = "⌂  ☃  ♧  ✦", style = TextStyle(color = Snow, fontSize = 15.sp))
+            Text(text = "❄  ♧", style = TextStyle(color = Snow, fontSize = 14.sp))
+            Spacer(modifier = GlanceModifier.width(12.dp))
+            Text(text = "☃  ✦  ❄", style = TextStyle(color = Snow, fontSize = 14.sp))
         }
     }
 }
